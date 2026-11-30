@@ -3,7 +3,6 @@ import { defineConfig } from 'vitest/config';
 // Two test projects: client tests run in a simulated browser (jsdom),
 // server and shared tests run in Node.
 export default defineConfig({
-  esbuild: { jsx: 'automatic' },
   test: {
     passWithNoTests: true,
     projects: [

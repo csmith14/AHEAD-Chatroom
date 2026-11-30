@@ -106,11 +106,61 @@ memory and reloads it from the server on connect. A browser SQLite cache was con
 because the brief only requires server-side persistence and keeping two databases in sync would add code
 without a matching benefit.
 
-_More TBD._
+### Real-time: one room, one socket per tab
+
+The app has a single shared chat room that every joined user enters; there is no room model or room
+selection. Each browser tab opens one Socket.IO connection as soon as the page loads, before the
+visitor joins, and that connection carries everything: the user list, joining, logging out and
+presence.
+
+| Direction        | Event            | Payload                                                       |
+| ---------------- | ---------------- | ------------------------------------------------------------- |
+| server -> client | `users:snapshot` | every user with an `online` flag, sent on each new connection |
+| server -> client | `user:online`    | `{ id, name }`: a user's first connection joined              |
+| server -> client | `user:offline`   | `{ id }`: a user's last connection left                       |
+| client -> server | `user:join`      | `{ name }`, acknowledged with the user or an error            |
+| client -> server | `user:logout`    | acknowledged                                                  |
+
+The event types live in `src/shared/events.ts` and type both ends. A fresh snapshot on every
+(re)connection means a client that missed events during a drop or a server restart resyncs on its own.
+
+### Presence: derived from live connections, never stored
+
+Online status isn't a database column. When a socket joins as a user, it joins a Socket.IO room for
+that user (`user:<id>`). These per-user rooms only group a user's tabs and devices; they are not chat
+rooms. A user is online while their room has at least one socket:
+
+- The first socket to join a user's room broadcasts `user:online`; later tabs broadcast nothing.
+- When a socket leaves (tab closed, logout, network loss), the last one out broadcasts `user:offline`.
+- Unclean disconnects, such as a closed laptop or lost network, are detected by Socket.IO's built-in
+  heartbeat, which drops the connection after about 45 seconds of silence.
+- After a server restart nobody is online until their browser reconnects and rejoins, which happens
+  automatically.
+
+Room membership is read synchronously from Socket.IO's in-memory adapter, and Node runs one event
+loop, so two tabs joining or leaving at the same moment can't both think they were first or last.
+Joining involves one database call, so the join handler checks afterwards whether the socket
+disconnected, logged out or joined again in the meantime, and if so discards the stale join.
 
 ## Known limitations and tradeoffs
 
-_TBD_
+- **Single server only.** Presence and broadcasts live in one process's memory. Running several
+  instances would need the Socket.IO Redis adapter for broadcasts, plus presence read cluster-wide
+  (`fetchSockets()` or a Redis set per user), with an atomic counter (Redis `INCR`/`DECR`) to keep the
+  "first in, last out" checks race-free. The users table already works with any number of instances.
+- **Refresh blip.** When a user with a single tab refreshes, others see them go offline and come back
+  within about a second. A short grace period before announcing "offline" would hide it, but it's
+  custom timing code for a cosmetic issue.
+- **Up to about 45 seconds** before an unclean disconnect shows as offline (Socket.IO's default
+  `pingInterval` + `pingTimeout`). Lower values detect it sooner at the cost of more ping traffic.
+- **No authentication** (per the brief): anyone can join as any existing name.
+- **All tabs in a browser share one identity.** Logging out or joining as someone else in one tab
+  applies to every tab. Two identities need two browsers or a private window.
+- **The full user list is sent on every connection.** Fine at this scale; thousands of users would
+  need pagination or search.
+- **The concurrent-join test runs on PGlite,** which executes queries one at a time. It checks the
+  upsert's behaviour; the guarantee for truly concurrent joins comes from Postgres's unique
+  constraint on `name_key`.
 
 ## What I'd do with more time
 

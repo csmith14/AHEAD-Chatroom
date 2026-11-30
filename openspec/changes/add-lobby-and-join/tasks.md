@@ -46,10 +46,10 @@ Suggested commit: `Add users table and user service`
 
 Suggested commit: `Add Socket.IO server with join, logout and presence`
 
-- [ ] 3.1 Add `src/server/realtime/presence.ts` with per-user room helpers built on the in-memory
+- [x] 3.1 Add `src/server/realtime/presence.ts` with per-user room helpers built on the in-memory
       adapter (`userRoom(id)`, `isOnline(io, id)`, and `onlineUserIds(io)`, which reads only rooms
       named `user:*` and ignores the per-socket rooms); verify with `npm run typecheck`
-- [ ] 3.2 Add `src/server/realtime/userHandlers.ts` (design decisions 1–3, 5):
+- [x] 3.2 Add `src/server/realtime/userHandlers.ts` (design decisions 1–3, 5):
       - on connection, send `users:snapshot`
       - `user:join`: validate with the shared schema (ack `kind: 'invalid'` on failure); bump a
         per-socket join counter in `socket.data`; await `findOrCreateUser` (ack `kind: 'server'` on
@@ -62,16 +62,16 @@ Suggested commit: `Add Socket.IO server with join, logout and presence`
       - `disconnect`: broadcast `user:offline` when the socket's user room is now empty
 
       Verify with `npm run typecheck`
-- [ ] 3.3 Add `src/server/realtime/index.ts` to create the typed Socket.IO server on an HTTP server, and
+- [x] 3.3 Add `src/server/realtime/index.ts` to create the typed Socket.IO server on an HTTP server, and
       update `src/server/index.ts` to create that HTTP server from the Express app and pass in the
       database; verify `npm run dev` starts without errors and the server logs that Socket.IO is
       attached (the browser client is added in group 4; behavior is covered by 3.5)
-- [ ] 3.4 Document the real-time architecture in `README.md`: the single shared room, one socket per
+- [x] 3.4 Document the real-time architecture in `README.md`: the single shared room, one socket per
       tab, presence derived from per-user Socket.IO rooms (not chat rooms) and heartbeats, the event
       list, and the limitations (single-tab refresh blip, up to about 45s to detect unclean
       disconnects, no auth, all tabs in a browser share one identity, single server only, with the
       multi-server approach); verify against `design.md`
-- [ ] 3.5 Add `src/server/realtime/userHandlers.test.ts` using a real Socket.IO server on a random port,
+- [x] 3.5 Add `src/server/realtime/userHandlers.test.ts` using a real Socket.IO server on a random port,
       `socket.io-client` and PGlite, covering: snapshot on connect with correct online flags; join
       acks the user; an invalid name is rejected with `kind: 'invalid'` and creates no user; two
       sockets joining as the same user produce one `user:online`; closing one of them sends no

@@ -71,8 +71,10 @@ emitting `disconnect`, so the size check there sees the updated count.
 
 **The await in `user:join`.** The join handler awaits `findOrCreateUser` before it can join the room,
 and other events for the same socket (disconnect, logout, another join) can run during that await.
-`socket.join()` does not check whether the socket is still connected, so joining after a disconnect
-would leave a dead socket in the room and the user online until the server restarts. The handler
+Socket.IO itself turns `socket.join()` into a no-op once a socket has disconnected, so a late join
+can't leave a dead socket in a room. The handler still has to notice what happened during the await:
+a logout sent meanwhile must win rather than be undone by the join completing, a later join must
+replace an earlier one, and a disconnected socket must not be acknowledged as joined. The handler
 therefore:
 
 1. Validates the name, then increments a per-socket join counter in `socket.data` and records its value.
