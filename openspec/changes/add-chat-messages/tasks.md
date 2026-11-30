@@ -4,13 +4,13 @@
 
 Suggested commit: `Add shared message schemas and Socket.IO event types`
 
-- [ ] 1.1 Add `src/shared/messages.ts`: the body schema (trim, 1–2,000 characters, line breaks kept)
+- [x] 1.1 Add `src/shared/messages.ts`: the body schema (trim, 1–2,000 characters, line breaks kept)
       with user-facing errors for empty and too long, and the send payload schema (`clientId` UUID,
       `body`); verify with `npm run typecheck`
-- [ ] 1.2 Extend `src/shared/events.ts` with `Message`, the message error kinds (`invalid`,
+- [x] 1.2 Extend `src/shared/events.ts` with `Message`, the message error kinds (`invalid`,
       `not-joined`, `server`), the history and send ack types, `messages:history` (`{}` payload),
       `message:send` and `message:new` (design decision 3); verify with `npm run typecheck`
-- [ ] 1.3 Add `src/shared/messages.test.ts`: `hello` accepted; `"  hello  "` trimmed; two lines kept;
+- [x] 1.3 Add `src/shared/messages.test.ts`: `hello` accepted; `"  hello  "` trimmed; two lines kept;
       empty, spaces-only and line-breaks-only rejected with the "can't be empty" message; 2,000
       accepted and 2,001 rejected with the limit message; a non-UUID `clientId` rejected; verify
       `npm test`, `npm run lint` and `npm run typecheck` pass
