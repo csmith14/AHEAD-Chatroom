@@ -24,18 +24,18 @@ Suggested commit: `Add shared name schema and Socket.IO event types`
 
 Suggested commit: `Add users table and user service`
 
-- [ ] 2.1 Add the `users` table to `src/server/db/schema.ts` (identity `id`, `name`, unique `name_key`,
+- [x] 2.1 Add the `users` table to `src/server/db/schema.ts` (identity `id`, `name`, unique `name_key`,
       `created_at` defaulting to now) and run `npm run db:generate`; verify a migration SQL file
       appears in `src/server/db/migrations/` and `npm run db:migrate` applies it to the Docker database
-- [ ] 2.2 Add `@electric-sql/pglite` as a dev dependency and a test helper that creates an in-memory
+- [x] 2.2 Add `@electric-sql/pglite` as a dev dependency and a test helper that creates an in-memory
       Postgres, applies the Drizzle migrations and returns a Drizzle database, so tests need no
       Docker; verify a test using the helper can query an empty `users` table
-- [ ] 2.3 Add `src/server/services/users.ts` with `findOrCreateUser(db, name)` (one
+- [x] 2.3 Add `src/server/services/users.ts` with `findOrCreateUser(db, name)` (one
       `INSERT ... ON CONFLICT (name_key) DO UPDATE ... RETURNING` statement) and `listUsers(db)`,
       taking the database as a parameter typed as Drizzle's generic `PgDatabase` for the schema (so
       both `node-postgres` and PGlite instances fit) and with no Socket.IO imports; verify with
       `npm run typecheck`
-- [ ] 2.4 Add `src/server/services/users.test.ts` (PGlite): a new name creates a user; `DJ` and `" dj "`
+- [x] 2.4 Add `src/server/services/users.test.ts` (PGlite): a new name creates a user; `DJ` and `" dj "`
       return the existing `dj` with its original display name; `findOrCreateUser` called for `dj` and
       `DJ` together returns the same user and leaves one row, with a comment that PGlite runs queries
       one at a time, so this checks upsert semantics and the real concurrency guarantee is the unique
