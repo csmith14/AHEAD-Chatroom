@@ -117,7 +117,7 @@ Suggested commit: `Add lobby, join form and session handling to the client`
 
 Suggested commit: none unless fixes are needed (`Fix <issue> found in end-to-end check`)
 
-- [ ] 5.1 With `npm run db:up`, `npm run db:migrate` and `npm run dev`, check every spec scenario by
+- [x] 5.1 With `npm run db:up`, `npm run db:migrate` and `npm run dev`, check every spec scenario by
       hand in the running app: lobby before joining; join new and existing names (`dj`, `DJ`,
       `" DJ "`); invalid names; two tabs (close one, then both); refresh rejoins; logout in one tab
       logs out the other tab while a second browser stays joined; joining as a different name in one

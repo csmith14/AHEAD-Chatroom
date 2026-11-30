@@ -3,7 +3,8 @@
 A small real-time chat application: one shared room, live messages, and live online/offline presence.
 See [`instructions.md`](./instructions.md) for the full brief.
 
-> **Status:** scaffold only. The tooling and directory layout are in place; the application itself is not built yet.
+> **Status:** the lobby works: the user list with live online/offline status, joining by name, a
+> remembered session and logout. The chat room shows a placeholder; messages are the next slice.
 
 ## Stack
 
@@ -31,6 +32,9 @@ npm run dev               # build in watch mode and run the server
 ```
 
 Then open <http://localhost:3000>.
+
+`npm test` needs no Docker: database tests run against an in-memory Postgres
+([PGlite](https://pglite.dev)) with the real migrations applied.
 
 ## Scripts
 
@@ -90,6 +94,14 @@ by both the join form and the server):
   way it was first entered, so if `dj` joined first, someone joining as `DJ` rejoins as `dj`.
 - There's no authentication (per the brief): entering an existing name joins as that user.
 
+### Users and sessions
+
+- "Every user who has ever joined" means every row in the `users` table. Users are never deleted.
+- The brief doesn't mention logging out; I added it, since otherwise the only way to leave is closing
+  the tab. Logging out returns every tab of that browser to the lobby; other devices stay joined.
+- A browser is one session: every tab is joined as the same user, and joining as someone else in one
+  tab switches them all.
+
 ## Architecture and design
 
 **Guiding principle:** the aim is a reliable, industry-standard application with as little custom code as
@@ -124,6 +136,23 @@ presence.
 The event types live in `src/shared/events.ts` and type both ends. A fresh snapshot on every
 (re)connection means a client that missed events during a drop or a server restart resyncs on its own.
 
+The server builds the snapshot with a database query, and the connection can receive `user:online` /
+`user:offline` broadcasts while that query runs. The client (`src/client/hooks/useUsers.ts`) holds
+any such events until the snapshot arrives, then replays them on top of it in order, so a user who
+joins at that moment isn't lost.
+
+### Client session
+
+The joined name is remembered in `localStorage` (`src/client/hooks/useSession.ts`):
+
+- Every time the socket connects, including Socket.IO's automatic reconnects after a network drop or
+  a server restart, the client rejoins with the remembered name. A refresh therefore doesn't log you
+  out.
+- If the server rejects the name as invalid, it's forgotten. A server error or timeout keeps it, so a
+  failure during a restart doesn't log anyone out; the next reconnect tries again.
+- Other tabs follow changes to the stored name through the browser's `storage` event: removed means
+  log out, a different name means join as that name.
+
 ### Presence: derived from live connections, never stored
 
 Online status isn't a database column. When a socket joins as a user, it joins a Socket.IO room for
@@ -143,6 +172,21 @@ Joining involves one database call, so the join handler checks afterwards whethe
 disconnected, logged out or joined again in the meantime, and if so discards the stale join.
 
 ## Known limitations and tradeoffs
+
+### Scenarios from the brief
+
+| #   | Scenario                                  | Status                                                                                                 |
+| --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 1   | Same user in two tabs / devices           | Handled: online while any connection remains; closing one tab keeps the user online.                   |
+| 2   | Refresh                                   | Handled: automatic rejoin. A single-tab user briefly shows offline to others (see below).              |
+| 3   | Closed browser or lost network            | Handled: Socket.IO's heartbeat marks the user offline within about 45 seconds.                         |
+| 4   | Two people join with the same name        | Handled: one atomic upsert on a unique key; both join as the same user.                                |
+| 5   | `dj` / `DJ` / `" DJ "`                    | Handled: trimmed and matched case-insensitively; displayed as first entered.                           |
+| 6   | Empty or very long messages               | Not yet: messages are the next slice. Names already reject empty and over-length input.                |
+| 7   | Server restarts while users are connected | Handled: users persist in Postgres; clients reconnect and rejoin automatically, and presence rebuilds. |
+| 8   | 100,000 messages                          | Not yet: messages are the next slice.                                                                  |
+
+### Other limitations
 
 - **Single server only.** Presence and broadcasts live in one process's memory. Running several
   instances would need the Socket.IO Redis adapter for broadcasts, plus presence read cluster-wide
@@ -164,7 +208,13 @@ disconnected, logged out or joined again in the meantime, and if so discards the
 
 ## What I'd do with more time
 
-_TBD_
+- **Browser end-to-end tests** (Playwright) for the multi-tab, multi-browser, offline and restart
+  scenarios, which are currently covered by server integration tests plus a manual check.
+- **A short presence grace period** to hide the offline blip when a single-tab user refreshes.
+- **Multi-server support** with the Socket.IO Redis adapter and cluster-wide presence, as described
+  above.
+- **Search or pagination** for the user list once it grows beyond a few hundred users.
+- **A smaller client bundle:** Zod's `zod/mini` build would cut roughly 150 KB.
 
 ## AI usage
 
