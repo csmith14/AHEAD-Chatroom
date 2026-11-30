@@ -2,7 +2,7 @@
 // fan out to JOINED_ROOM, so every joined tab (including the sender's) gets each one, and the lobby
 // gets none.
 import type { HistoryAck, MessageError, SendAck } from '../../shared/events';
-import { sendMessageSchema } from '../../shared/messages';
+import { historyCursorSchema, sendMessageSchema } from '../../shared/messages';
 import type { Database } from '../db/types';
 import { type CreateMessageResult, createMessage, listMessages } from '../services/messages';
 import { JOINED_ROOM } from './presence';
@@ -12,9 +12,9 @@ const NOT_JOINED: MessageError = { kind: 'not-joined', message: 'Join the chat f
 
 export function registerMessageHandlers(io: ChatServer, db: Database): void {
   io.on('connection', (socket) => {
-    socket.on('messages:history', (_payload, ack) => {
+    socket.on('messages:history', (payload, ack) => {
       if (typeof ack !== 'function') return; // malformed client
-      void history(db, socket, ack);
+      void history(db, socket, payload, ack);
     });
 
     socket.on('message:send', (payload, ack) => {
@@ -24,10 +24,22 @@ export function registerMessageHandlers(io: ChatServer, db: Database): void {
   });
 }
 
-async function history(db: Database, socket: ChatSocket, ack: (result: HistoryAck) => void): Promise<void> {
+async function history(
+  db: Database,
+  socket: ChatSocket,
+  payload: unknown,
+  ack: (result: HistoryAck) => void,
+): Promise<void> {
   if (!socket.data.user) return ack({ ok: false, error: NOT_JOINED });
+
+  const cursor = historyCursorSchema.safeParse(payload);
+  if (!cursor.success) {
+    const message = cursor.error.issues[0]?.message ?? 'Invalid history request.';
+    return ack({ ok: false, error: { kind: 'invalid', message } });
+  }
+
   try {
-    ack({ ok: true, messages: await listMessages(db) });
+    ack({ ok: true, ...(await listMessages(db, cursor.data)) });
   } catch (error) {
     console.error('Failed to load messages', error);
     ack({ ok: false, error: { kind: 'server', message: 'Could not load messages.' } });

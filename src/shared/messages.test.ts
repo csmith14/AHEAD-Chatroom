@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { messageBodySchema, sendMessageSchema } from './messages';
+import { historyCursorSchema, messageBodySchema, sendMessageSchema } from './messages';
 
 function errorFor(input: string): string | undefined {
   const result = messageBodySchema.safeParse(input);
@@ -41,5 +41,22 @@ describe('sendMessageSchema', () => {
 
   test('rejects a clientId that is not a UUID', () => {
     expect(sendMessageSchema.safeParse({ clientId: 'abc', body: 'hi' }).success).toBe(false);
+  });
+});
+
+describe('historyCursorSchema', () => {
+  test.each([{}, { before: 71 }, { after: 100 }])('accepts %j', (cursor) => {
+    expect(historyCursorSchema.parse(cursor)).toEqual(cursor);
+  });
+
+  test('rejects before and after together', () => {
+    const result = historyCursorSchema.safeParse({ before: 71, after: 100 });
+    expect(result.success ? undefined : result.error.issues[0]?.message).toBe(
+      'Use either before or after, not both.',
+    );
+  });
+
+  test.each([{ before: 0 }, { after: -1 }, { before: 1.5 }, { after: '10' }])('rejects %j', (cursor) => {
+    expect(historyCursorSchema.safeParse(cursor).success).toBe(false);
   });
 });

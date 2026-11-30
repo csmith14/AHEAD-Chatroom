@@ -4,15 +4,15 @@
 
 Suggested commit: `Add before/after cursors to message history`
 
-- [ ] 1.1 Add the history cursor schema to `src/shared/messages.ts` (`{}`, `{ before }` or `{ after }`,
+- [x] 1.1 Add the history cursor schema to `src/shared/messages.ts` (`{}`, `{ before }` or `{ after }`,
       positive integers, not both) and extend the `messages:history` types in `src/shared/events.ts`
       with the cursors and `hasOlder` / `hasNewer`; verify with `npm run typecheck`
-- [ ] 1.2 Extend `listMessages(db, cursor)` in `src/server/services/messages.ts` with the three keyset
+- [x] 1.2 Extend `listMessages(db, cursor)` in `src/server/services/messages.ts` with the three keyset
       reads, fetching 51 rows to compute `hasOlder` / `hasNewer` (design decision 1); verify with
       `npm run typecheck`
-- [ ] 1.3 Validate and pass the cursor through in `src/server/realtime/messageHandlers.ts`, refusing
+- [x] 1.3 Validate and pass the cursor through in `src/server/realtime/messageHandlers.ts`, refusing
       a bad cursor as `invalid`; verify with `npm run typecheck`
-- [ ] 1.4 Add tests: cursor schema accepts `{}`, `{ before }`, `{ after }` and rejects both together
+- [x] 1.4 Add tests: cursor schema accepts `{}`, `{ before }`, `{ after }` and rejects both together
       and non-positive ids (`src/shared/messages.test.ts`); with 120 seeded messages (PGlite) the
       newest page is ids 71–120 with `hasOlder`, `before: 71` is 21–70 with `hasOlder`, `before: 21`
       is 1–20 without it, `after: 100` is 101–120 without `hasNewer` and `after: 10` has `hasNewer`

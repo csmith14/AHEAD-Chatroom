@@ -20,3 +20,17 @@ export const sendMessageSchema = z.object({
 });
 
 export type SendMessagePayload = z.infer<typeof sendMessageSchema>;
+
+const messageIdSchema = z.int('Invalid message id.').positive('Invalid message id.');
+
+/**
+ * `messages:history` payload: `{}` for the newest page, `{ before }` for the page before a message,
+ * or `{ after }` for messages after one. Only one cursor at a time.
+ */
+export const historyCursorSchema = z
+  .object({ before: messageIdSchema.optional(), after: messageIdSchema.optional() })
+  .refine((cursor) => cursor.before === undefined || cursor.after === undefined, {
+    message: 'Use either before or after, not both.',
+  });
+
+export type HistoryCursor = z.infer<typeof historyCursorSchema>;

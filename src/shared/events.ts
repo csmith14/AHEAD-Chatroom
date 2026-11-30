@@ -40,7 +40,17 @@ export interface MessageError {
   message: string;
 }
 
-export type HistoryAck = { ok: true; messages: Message[] } | { ok: false; error: MessageError };
+/**
+ * A page of messages, oldest first. `hasOlder` answers the newest and `before` reads (more exist
+ * before this page); `hasNewer` answers `after` reads (more exist after it).
+ */
+export interface MessagePage {
+  messages: Message[];
+  hasOlder?: boolean;
+  hasNewer?: boolean;
+}
+
+export type HistoryAck = ({ ok: true } & MessagePage) | { ok: false; error: MessageError };
 
 export type SendAck = { ok: true; message: Message } | { ok: false; error: MessageError };
 
@@ -58,7 +68,10 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   'user:join': (payload: { name: string }, ack: (result: JoinAck) => void) => void;
   'user:logout': (ack: () => void) => void;
-  /** The newest page of messages, oldest first. Empty payload; the next slice adds cursors. */
-  'messages:history': (payload: Record<string, never>, ack: (result: HistoryAck) => void) => void;
+  /** A page of messages: `{}` newest, `{ before: id }` older, `{ after: id }` catch-up. */
+  'messages:history': (
+    payload: { before?: number; after?: number },
+    ack: (result: HistoryAck) => void,
+  ) => void;
   'message:send': (payload: { clientId: string; body: string }, ack: (result: SendAck) => void) => void;
 }

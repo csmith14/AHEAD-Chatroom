@@ -162,4 +162,26 @@ describe('messages:history', () => {
     expect(history.messages[0]?.body).toBe('message 6');
     expect(history.messages.at(-1)?.body).toBe('message 55');
   });
+
+  test('passes cursors through and refuses both together', async () => {
+    const dj = await joined('dj');
+    for (let i = 1; i <= 55; i++) await send(dj.client, `message ${i}`);
+    const newest = await dj.client.emitWithAck('messages:history', {});
+    if (!newest.ok) throw new Error('history failed');
+    const oldestShown = newest.messages[0]!.id;
+
+    const older = await dj.client.emitWithAck('messages:history', { before: oldestShown });
+    const both = await dj.client.emitWithAck('messages:history', { before: 10, after: 5 });
+
+    expect(newest.hasOlder).toBe(true);
+    expect(older).toMatchObject({ ok: true, hasOlder: false });
+    if (!older.ok) throw new Error('history failed');
+    expect(older.messages.map((m) => m.body)).toEqual(
+      Array.from({ length: 5 }, (_, i) => `message ${i + 1}`),
+    );
+    expect(both).toEqual({
+      ok: false,
+      error: { kind: 'invalid', message: 'Use either before or after, not both.' },
+    });
+  });
 });

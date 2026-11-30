@@ -59,21 +59,53 @@ describe('createMessage', () => {
 });
 
 describe('listMessages', () => {
-  test('returns an empty list when there are no messages', async () => {
-    expect(await listMessages(db)).toEqual([]);
+  test('returns an empty page when there are no messages', async () => {
+    expect(await listMessages(db)).toEqual({ messages: [], hasOlder: false });
   });
 
   test('returns the newest page, oldest first, with author names', async () => {
     for (let i = 1; i <= PAGE_SIZE + 10; i++) await send(i % 2 ? dj : sam, `message ${i}`);
 
-    const page = await listMessages(db);
+    const { messages: page } = await listMessages(db);
 
     expect(page).toHaveLength(PAGE_SIZE);
     expect(page[0]?.body).toBe('message 11');
     expect(page.at(-1)?.body).toBe(`message ${PAGE_SIZE + 10}`);
-    expect(page.map((m) => m.id)).toEqual([...page.map((m) => m.id)].sort((a, b) => a - b));
     expect(page[0]?.author).toEqual(dj);
     expect(page[1]?.author).toEqual(sam);
+  });
+
+  describe('cursors (120 messages, ids 1–120)', () => {
+    beforeEach(async () => {
+      for (let i = 1; i <= 120; i++) await send(dj, `message ${i}`);
+    });
+
+    async function ids(cursor?: Parameters<typeof listMessages>[1]) {
+      const page = await listMessages(db, cursor);
+      return { ...page, messages: page.messages.map((m) => m.id) };
+    }
+
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+    test('newest: ids 71–120, with older messages', async () => {
+      expect(await ids()).toEqual({ messages: range(71, 120), hasOlder: true });
+    });
+
+    test('before 71: ids 21–70, with older messages', async () => {
+      expect(await ids({ before: 71 })).toEqual({ messages: range(21, 70), hasOlder: true });
+    });
+
+    test('before 21: ids 1–20, the start of the conversation', async () => {
+      expect(await ids({ before: 21 })).toEqual({ messages: range(1, 20), hasOlder: false });
+    });
+
+    test('after 100: ids 101–120, nothing newer', async () => {
+      expect(await ids({ after: 100 })).toEqual({ messages: range(101, 120), hasNewer: false });
+    });
+
+    test('after 10: the next 50, with more newer', async () => {
+      expect(await ids({ after: 10 })).toEqual({ messages: range(11, 60), hasNewer: true });
+    });
   });
 });
 

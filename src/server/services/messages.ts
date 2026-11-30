@@ -1,7 +1,7 @@
 // Message data access. No Socket.IO here: the realtime layer calls these and decides what to broadcast.
-import { desc, eq } from 'drizzle-orm';
-import type { Message, User } from '../../shared/events';
-import type { SendMessagePayload } from '../../shared/messages';
+import { asc, desc, eq, gt, lt } from 'drizzle-orm';
+import type { Message, MessagePage, User } from '../../shared/events';
+import type { HistoryCursor, SendMessagePayload } from '../../shared/messages';
 import { messages, users } from '../db/schema';
 import type { Database } from '../db/types';
 
@@ -38,10 +38,31 @@ export async function createMessage(
   return { kind: 'existing', message: toMessage(stored) };
 }
 
-/** The newest page of messages, oldest first. A keyset read on the primary key at any table size. */
-export async function listMessages(db: Database): Promise<Message[]> {
-  const newestFirst = await selectMessages(db).orderBy(desc(messages.id)).limit(PAGE_SIZE);
-  return newestFirst.reverse().map(toMessage);
+/**
+ * A page of up to PAGE_SIZE messages, oldest first:
+ * - `{}`: the newest page; `hasOlder` says whether earlier messages exist.
+ * - `{ before }`: the page just before that id; `hasOlder` as above.
+ * - `{ after }`: the messages just after that id; `hasNewer` says whether more follow.
+ *
+ * Each is a keyset read on the primary key that fetches one extra row to answer has-more without a
+ * count, so it touches at most PAGE_SIZE + 1 index entries at any table size.
+ */
+export async function listMessages(db: Database, cursor: HistoryCursor = {}): Promise<MessagePage> {
+  if (cursor.after !== undefined) {
+    const rows = await selectMessages(db)
+      .where(gt(messages.id, cursor.after))
+      .orderBy(asc(messages.id))
+      .limit(PAGE_SIZE + 1);
+    return { messages: rows.slice(0, PAGE_SIZE).map(toMessage), hasNewer: rows.length > PAGE_SIZE };
+  }
+
+  let query = selectMessages(db);
+  if (cursor.before !== undefined) query = query.where(lt(messages.id, cursor.before));
+  const newestFirst = await query.orderBy(desc(messages.id)).limit(PAGE_SIZE + 1);
+  return {
+    messages: newestFirst.slice(0, PAGE_SIZE).reverse().map(toMessage),
+    hasOlder: newestFirst.length > PAGE_SIZE,
+  };
 }
 
 /** Messages joined to their author; callers add filters, ordering and limits. */
