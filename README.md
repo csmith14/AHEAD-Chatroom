@@ -3,9 +3,9 @@
 A small real-time chat application: one shared room, live messages, and live online/offline presence.
 See [`instructions.md`](./instructions.md) for the full brief.
 
-> **Status:** the lobby and chat work: the user list with live online/offline status, joining by name,
-> a remembered session, logout, and the chat room with the 50 most recent messages and live sending.
-> Loading older messages is the next slice.
+> **Status:** every feature in the brief works: the user list with live online/offline status,
+> joining by name, a remembered session and logout, and the chat room with live sending, the full
+> message history a page at a time, and reconnects that keep the room on screen and catch up.
 
 ## Stack
 
@@ -246,16 +246,16 @@ more exist, so each costs the same at 100 messages or 100,000:
 
 ### Scenarios from the brief
 
-| #   | Scenario                                  | Status                                                                                                                                                                                                 |
-| --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Same user in two tabs / devices           | Handled: online while any connection remains; closing one tab keeps the user online. Every tab gets each message exactly once.                                                                         |
-| 2   | Refresh                                   | Handled: automatic rejoin and the newest messages reload. A single-tab user briefly shows offline to others, and an unsent draft is lost (see below).                                                  |
-| 3   | Closed browser or lost network            | Handled: Socket.IO's heartbeat marks the user offline within about 45 seconds. The sender sees "Reconnecting…" with sending paused; a send that timed out can be retried without creating a duplicate. |
-| 4   | Two people join with the same name        | Handled: one atomic upsert on a unique key; both join as the same user.                                                                                                                                |
-| 5   | `dj` / `DJ` / `" DJ "`                    | Handled: trimmed and matched case-insensitively; displayed as first entered.                                                                                                                           |
-| 6   | Empty or very long messages               | Handled: trimmed, then 1–2,000 characters, checked by the composer and the server; the database also checks the length.                                                                                |
-| 7   | Server restarts while users are connected | Handled: users and messages persist in Postgres; clients reconnect, rejoin and reload the newest messages automatically, and presence rebuilds. An unsent draft is lost.                               |
-| 8   | 100,000 messages                          | Partly: joining reads only the newest 50 through the primary key index, so it's equally fast at any size. Older messages aren't reachable yet (next slice).                                            |
+| #   | Scenario                                  | Status                                                                                                                                                                                                                                                                          |
+| --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Same user in two tabs / devices           | Handled: online while any connection remains; closing one tab keeps the user online. Every tab gets each message exactly once.                                                                                                                                                  |
+| 2   | Refresh                                   | Handled: automatic rejoin and the newest messages reload. A single-tab user briefly shows offline to others, and an unsent draft is lost (see below).                                                                                                                           |
+| 3   | Closed browser or lost network            | Handled: Socket.IO's heartbeat marks the user offline within about 45 seconds. The disconnected tab keeps the room and draft, shows "Reconnecting…" with sending paused, then catches up on missed messages. A send that timed out can be retried without creating a duplicate. |
+| 4   | Two people join with the same name        | Handled: one atomic upsert on a unique key; both join as the same user.                                                                                                                                                                                                         |
+| 5   | `dj` / `DJ` / `" DJ "`                    | Handled: trimmed and matched case-insensitively; displayed as first entered.                                                                                                                                                                                                    |
+| 6   | Empty or very long messages               | Handled: trimmed, then 1–2,000 characters, checked by the composer and the server; the database also checks the length.                                                                                                                                                         |
+| 7   | Server restarts while users are connected | Handled: users and messages persist in Postgres; clients reconnect and rejoin silently, keeping the room and draft, catch up on missed messages with no gap, and presence rebuilds. A failed rejoin offers Try again.                                                           |
+| 8   | 100,000 messages                          | Handled: every history read (newest page, older pages, catch-up) is a bounded keyset query on the primary key, and older pages load only on request.                                                                                                                            |
 
 ### Other limitations
 

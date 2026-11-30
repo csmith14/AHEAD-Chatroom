@@ -63,7 +63,7 @@ Suggested commit: `Load older messages and catch up after reconnects`
 
 Suggested commit: none unless fixes are needed (`Fix <issue> found in end-to-end check`)
 
-- [ ] 4.1 With `npm run db:up`, `npm run db:migrate` and `npm run dev`, seed 120+ messages and check
+- [x] 4.1 With `npm run db:up`, `npm run db:migrate` and `npm run dev`, seed 120+ messages and check
       every spec scenario by hand: Load older keeps the view in place and ends at "Start of the
       conversation"; a 10-message room shows the start marker; DevTools offline with a draft, send
       from another browser, go back online: the room and draft stay and the missed messages appear
