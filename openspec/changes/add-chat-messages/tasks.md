@@ -61,19 +61,19 @@ Suggested commit: `Add message history, send and broadcast handlers`
 
 Suggested commit: `Add message list, composer and live messages to the room`
 
-- [ ] 4.1 Add `src/client/hooks/useConnection.ts` (`connected` from `connect` / `disconnect`) and
+- [x] 4.1 Add `src/client/hooks/useConnection.ts` (`connected` from `connect` / `disconnect`) and
       `src/client/hooks/useMessages.ts` (subscribe to `message:new`, then request history; one
       merge-by-id for the page, acks and broadcasts; exposes messages, loading and error, and lets
       the composer register a pending `clientId`) (design decision 6); verify with
       `npm run typecheck`
-- [ ] 4.2 Add `MessageItem` (author, `<time dateTime>` with local time plus date if not today, body as
+- [x] 4.2 Add `MessageItem` (author, `<time dateTime>` with local time plus date if not today, body as
       plain text with `pre-wrap`), `MessageList` (ordered list in a `column-reverse` scroll container,
       empty state) and `Composer` (labelled textarea; Enter sends, Shift+Enter breaks a line; shared
       schema validation; `clientId` per message, kept on timeout and renewed on edit or success;
       "may not have been sent" on timeout; cleared by a matching `message:new`; disabled with
       "Reconnecting…" while disconnected); replace the placeholder in `Room`; verify `npm run build`
       succeeds
-- [ ] 4.3 Add client tests (Testing Library, jsdom, fake socket): the merge ignores duplicates and
+- [x] 4.3 Add client tests (Testing Library, jsdom, fake socket): the merge ignores duplicates and
       orders by id; a `message:new` received before the history page still appears once in the right
       place; `Composer` blocks empty and over-length text with the right error, sends on Enter, not
       on Shift+Enter, keeps the text and `clientId` on timeout, clears on a matching `message:new`,

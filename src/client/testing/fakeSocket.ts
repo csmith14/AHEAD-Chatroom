@@ -1,17 +1,32 @@
 // A stand-in for the Socket.IO client in tests: tests play the server by calling `serverEmit`, and
-// decide how joins are answered with `joinResponse`.
+// script replies to requests with `respondTo` (or `respondToJoin`).
 import { vi } from 'vitest';
-import type { JoinAck } from '../../shared/events';
+import type { HistoryAck, JoinAck, SendAck } from '../../shared/events';
 import type { ChatClientSocket } from '../realtime/socket';
 
 type Handler = (...args: unknown[]) => void;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- payloads differ per event
+type Responder = (payload: any) => unknown;
 
 export function createFakeSocket() {
   const handlers = new Map<string, Set<Handler>>();
-  let joinResponse: (name: string) => JoinAck | Promise<JoinAck> = (name) => ({
-    ok: true,
-    user: { id: 1, name },
-  });
+  const responders = new Map<string, Responder>([
+    ['user:join', ({ name }: { name: string }): JoinAck => ({ ok: true, user: { id: 1, name } })],
+    ['messages:history', (): HistoryAck => ({ ok: true, messages: [] })],
+    [
+      'message:send',
+      ({ clientId, body }: { clientId: string; body: string }): SendAck => ({
+        ok: true,
+        message: {
+          id: 1,
+          clientId,
+          body,
+          createdAt: new Date().toISOString(),
+          author: { id: 1, name: 'dj' },
+        },
+      }),
+    ],
+  ]);
 
   const fake = {
     connected: false,
@@ -34,9 +49,10 @@ export function createFakeSocket() {
       return fake;
     }),
     timeout: () => fake,
-    emitWithAck: vi.fn(async (event: string, payload?: { name: string }) =>
-      event === 'user:join' ? joinResponse(payload!.name) : undefined,
-    ),
+    get volatile() {
+      return fake;
+    },
+    emitWithAck: vi.fn(async (event: string, payload?: unknown) => responders.get(event)?.(payload)),
     emit: vi.fn((_event: string, ...args: unknown[]) => {
       const ack = args.at(-1);
       if (typeof ack === 'function') ack();
@@ -47,8 +63,12 @@ export function createFakeSocket() {
     serverEmit(event: string, ...args: unknown[]) {
       for (const handler of handlers.get(event) ?? []) handler(...args);
     },
-    respondToJoin(response: typeof joinResponse) {
-      joinResponse = response;
+    /** Scripts the server's reply to a request. Return a promise to control timing, or throw to time out. */
+    respondTo(event: string, responder: Responder) {
+      responders.set(event, responder);
+    },
+    respondToJoin(responder: (name: string) => JoinAck | Promise<JoinAck>) {
+      responders.set('user:join', ({ name }: { name: string }) => responder(name));
     },
   };
 

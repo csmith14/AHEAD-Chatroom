@@ -22,7 +22,7 @@ export function App({ socket }: { socket: ChatClientSocket }) {
     <main className="mx-auto max-w-2xl space-y-6 p-6">
       <h1 className="text-2xl font-semibold">AHEAD Chatroom</h1>
       {session.status === 'joined' && session.user ? (
-        <Room user={session.user} users={users} loaded={loaded} onLogout={session.logout} />
+        <Room socket={socket} user={session.user} users={users} loaded={loaded} onLogout={session.logout} />
       ) : session.status === 'joining' ? (
         <p className="text-gray-500">Rejoining…</p>
       ) : (
