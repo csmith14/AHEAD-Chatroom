@@ -85,7 +85,7 @@ Suggested commit: `Add message list, composer and live messages to the room`
 
 Suggested commit: none unless fixes are needed (`Fix <issue> found in end-to-end check`)
 
-- [ ] 5.1 With `npm run db:up`, `npm run db:migrate` and `npm run dev`, check every spec scenario by
+- [x] 5.1 With `npm run db:up`, `npm run db:migrate` and `npm run dev`, check every spec scenario by
       hand: send from one browser and see it live in another and in the sender's second tab, once
       each; the lobby gets nothing; empty, whitespace-only and 2,001-character messages are refused;
       Shift+Enter and multi-line display; `<b>hi</b>` shows as text; with more than 50 messages

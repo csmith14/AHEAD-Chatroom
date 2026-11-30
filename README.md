@@ -3,8 +3,9 @@
 A small real-time chat application: one shared room, live messages, and live online/offline presence.
 See [`instructions.md`](./instructions.md) for the full brief.
 
-> **Status:** the lobby works: the user list with live online/offline status, joining by name, a
-> remembered session and logout. The chat room shows a placeholder; messages are the next slice.
+> **Status:** the lobby and chat work: the user list with live online/offline status, joining by name,
+> a remembered session, logout, and the chat room with the 50 most recent messages and live sending.
+> Loading older messages is the next slice.
 
 ## Stack
 
@@ -217,16 +218,16 @@ disconnected, logged out or joined again in the meantime, and if so discards the
 
 ### Scenarios from the brief
 
-| #   | Scenario                                  | Status                                                                                                 |
-| --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 1   | Same user in two tabs / devices           | Handled: online while any connection remains; closing one tab keeps the user online.                   |
-| 2   | Refresh                                   | Handled: automatic rejoin. A single-tab user briefly shows offline to others (see below).              |
-| 3   | Closed browser or lost network            | Handled: Socket.IO's heartbeat marks the user offline within about 45 seconds.                         |
-| 4   | Two people join with the same name        | Handled: one atomic upsert on a unique key; both join as the same user.                                |
-| 5   | `dj` / `DJ` / `" DJ "`                    | Handled: trimmed and matched case-insensitively; displayed as first entered.                           |
-| 6   | Empty or very long messages               | Not yet: messages are the next slice. Names already reject empty and over-length input.                |
-| 7   | Server restarts while users are connected | Handled: users persist in Postgres; clients reconnect and rejoin automatically, and presence rebuilds. |
-| 8   | 100,000 messages                          | Not yet: messages are the next slice.                                                                  |
+| #   | Scenario                                  | Status                                                                                                                                                                                                 |
+| --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Same user in two tabs / devices           | Handled: online while any connection remains; closing one tab keeps the user online. Every tab gets each message exactly once.                                                                         |
+| 2   | Refresh                                   | Handled: automatic rejoin and the newest messages reload. A single-tab user briefly shows offline to others, and an unsent draft is lost (see below).                                                  |
+| 3   | Closed browser or lost network            | Handled: Socket.IO's heartbeat marks the user offline within about 45 seconds. The sender sees "Reconnecting…" with sending paused; a send that timed out can be retried without creating a duplicate. |
+| 4   | Two people join with the same name        | Handled: one atomic upsert on a unique key; both join as the same user.                                                                                                                                |
+| 5   | `dj` / `DJ` / `" DJ "`                    | Handled: trimmed and matched case-insensitively; displayed as first entered.                                                                                                                           |
+| 6   | Empty or very long messages               | Handled: trimmed, then 1–2,000 characters, checked by the composer and the server; the database also checks the length.                                                                                |
+| 7   | Server restarts while users are connected | Handled: users and messages persist in Postgres; clients reconnect, rejoin and reload the newest messages automatically, and presence rebuilds. An unsent draft is lost.                               |
+| 8   | 100,000 messages                          | Partly: joining reads only the newest 50 through the primary key index, so it's equally fast at any size. Older messages aren't reachable yet (next slice).                                            |
 
 ### Other limitations
 
@@ -247,6 +248,15 @@ disconnected, logged out or joined again in the meantime, and if so discards the
 - **The concurrent-join test runs on PGlite,** which executes queries one at a time. It checks the
   upsert's behaviour; the guarantee for truly concurrent joins comes from Postgres's unique
   constraint on `name_key`.
+- **Only the 50 most recent messages are reachable.** Loading older messages is the next slice
+  (`add-message-history-paging`).
+- **A reconnect reloads the room.** After a network drop or server restart the room is briefly
+  replaced by "Rejoining…", the newest messages reload, and an unsent draft is lost. The next slice
+  keeps the room on screen and catches up on missed messages instead.
+- **Scrolling is CSS only.** The message list stays at the newest message with a `column-reverse`
+  container; if a reader has scrolled up, a new message can nudge their view.
+- **Message times are display-only.** Order is by message id; under simultaneous sends, `created_at`
+  can differ from that order by milliseconds.
 
 ## What I'd do with more time
 
@@ -272,8 +282,8 @@ disconnected, logged out or joined again in the meantime, and if so discards the
     `aria-busy` while a page loads;
   - keyboard navigation: Page Up / Page Down between messages (loading older ones when needed),
     Ctrl+Home / Ctrl+End to leave the feed;
-  - a polite live region announcing new messages from others, and `role="alert"` / `role="status"`
-    for send errors and the reconnecting notice;
+  - a polite live region announcing new messages from others (send errors and the reconnecting
+    notice already use `role="alert"` and `role="status"`);
   - testing with VoiceOver and NVDA, plus automated checks (axe) in the browser tests.
 
 ## AI usage
