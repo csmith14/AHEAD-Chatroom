@@ -75,6 +75,9 @@ the name as first entered (after trimming). Users SHALL be persisted and survive
 
 After a successful join, the browser SHALL remember the joined name. Whenever the app loads or its
 connection to the server is re-established, it SHALL automatically rejoin with the remembered name.
+The remembered name SHALL be forgotten only when the server rejects it as invalid, not when the
+rejoin fails for another reason. Every open tab of the browser SHALL follow changes to the remembered
+name made in another tab.
 
 #### Scenario: Refresh rejoins
 
@@ -93,6 +96,24 @@ connection to the server is re-established, it SHALL automatically rejoin with t
 - **GIVEN** a visitor has joined as `dj`
 - **WHEN** they open the app in another tab of the same browser
 - **THEN** the new tab is joined as `dj`
+
+#### Scenario: Joining as another name in one tab switches every tab
+
+- **GIVEN** a visitor is joined as `dj` in two tabs of the same browser
+- **WHEN** they log out and join as `sam` in one tab
+- **THEN** the other tab is also joined as `sam`
+
+#### Scenario: Temporary server failure keeps the session
+
+- **GIVEN** a visitor has joined as `dj`
+- **WHEN** an automatic rejoin fails because of a server error or timeout
+- **THEN** the name stays remembered and the next reconnect rejoins as `dj`
+
+#### Scenario: Remembered name no longer valid
+
+- **GIVEN** the browser remembers a name that the server now rejects as invalid
+- **WHEN** the app connects
+- **THEN** the name is forgotten and the lobby is shown
 
 ### Requirement: Logout
 

@@ -15,6 +15,9 @@ industry-standard application with as little custom code as necessary.
 - Keep concerns separate: UI in `src/client`, application logic in `src/server/services`, data access
   in `src/server/db`, and contracts (Zod schemas, event names/types) in `src/shared`.
 - Do not build anything the brief lists as out of scope.
+- The app has exactly one shared public chat room that every joined user enters. Do not add a room
+  model, room IDs or room selection. Socket.IO rooms may still be used internally to group
+  connections (for example, one per user for presence), but they are not chat rooms.
 
 ## Vertical slices
 

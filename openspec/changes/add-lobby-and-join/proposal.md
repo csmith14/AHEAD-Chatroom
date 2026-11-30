@@ -20,8 +20,10 @@ room (2.c) builds on the identity and presence this change introduces.
   least one tab or device is connected as them, and goes offline when the last one disconnects,
   including unclean disconnects such as a closed laptop or lost network.
 - The browser remembers the joined name, so a refresh or a server restart rejoins automatically.
-- Logout returns to the lobby in every tab of that browser. Other devices stay joined.
-- After joining, the user sees a placeholder room view. Messages come in the next slice.
+- All tabs of a browser share one session: logging out, or joining as a different name, in one tab
+  applies to every tab of that browser. Other devices stay joined.
+- After joining, the user sees a placeholder view of the single shared chat room. Messages come in
+  the next slice.
 
 ## Capabilities
 

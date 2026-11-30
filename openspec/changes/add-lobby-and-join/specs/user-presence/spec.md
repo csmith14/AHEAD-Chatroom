@@ -47,11 +47,17 @@ SHALL be rebuilt from the connections that rejoin.
 - **WHEN** their device loses network or sleeps without closing the connection
 - **THEN** `dj` is shown as offline within one minute
 
-#### Scenario: Refresh does not flicker offline for others
+#### Scenario: Refreshing one of two tabs keeps the user online
 
 - **GIVEN** `dj` is joined in two tabs
 - **WHEN** one tab is refreshed
 - **THEN** other viewers continue to see `dj` as online
+
+#### Scenario: Tab closed while joining
+
+- **GIVEN** `dj` is offline
+- **WHEN** a tab starts joining as `dj` and closes before the join completes
+- **THEN** `dj` is shown as offline
 
 #### Scenario: Server restart
 
@@ -69,6 +75,12 @@ user appearing, a user coming online, and a user going offline.
 - **GIVEN** a visitor is viewing the lobby
 - **WHEN** someone joins as a new user `sam`
 - **THEN** `sam` appears in the visitor's list as online without a refresh
+
+#### Scenario: New user joins while a viewer is loading
+
+- **GIVEN** a visitor has just opened the app and their user list has not loaded yet
+- **WHEN** someone joins as a new user `sam` at that moment
+- **THEN** `sam` appears in the visitor's list as online once it loads
 
 #### Scenario: User comes online
 
