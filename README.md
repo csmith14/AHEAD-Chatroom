@@ -77,7 +77,18 @@ openspec/              OpenSpec specs and change proposals
 
 ## Assumptions
 
-_TBD_
+### Names
+
+To keep names simple and unambiguous, a name must follow these rules (`src/shared/names.ts`, enforced
+by both the join form and the server):
+
+- Leading and trailing whitespace is ignored: `" DJ "` is read as `DJ`.
+- After trimming, 1 to 32 characters.
+- Only ASCII letters, digits, `-` and `_`. No spaces, punctuation or other Unicode, which also rules
+  out lookalike names.
+- Matching is case-insensitive: `dj`, `DJ` and `" DJ "` are the same user. The name is displayed the
+  way it was first entered, so if `dj` joined first, someone joining as `DJ` rejoins as `dj`.
+- There's no authentication (per the brief): entering an existing name joins as that user.
 
 ## Architecture and design
 

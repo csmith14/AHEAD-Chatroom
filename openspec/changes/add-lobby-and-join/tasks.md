@@ -4,18 +4,18 @@
 
 Suggested commit: `Add shared name schema and Socket.IO event types`
 
-- [ ] 1.1 Add `src/shared/names.ts`: a Zod name schema (trim, 1–32 characters, `^[A-Za-z0-9_-]+$`) with
+- [x] 1.1 Add `src/shared/names.ts`: a Zod name schema (trim, 1–32 characters, `^[A-Za-z0-9_-]+$`) with
       user-facing error messages for empty, too long and disallowed characters, plus a `nameKey()`
       helper that lowercases; verify with `npm run typecheck`
-- [ ] 1.2 Add `src/shared/events.ts`: the `User` / `UserWithStatus` types, the join ack type (success,
+- [x] 1.2 Add `src/shared/events.ts`: the `User` / `UserWithStatus` types, the join ack type (success,
       or an error with `kind: 'invalid' | 'server'` and a message) and the Socket.IO
       `ServerToClientEvents` / `ClientToServerEvents` interfaces for `users:snapshot`, `user:online`,
       `user:offline`, `user:join` and `user:logout` (design decision 3); verify with
       `npm run typecheck`
-- [ ] 1.3 Document the name rules (characters, length, trimming, case-insensitive matching, display
+- [x] 1.3 Document the name rules (characters, length, trimming, case-insensitive matching, display
       name kept as first entered) under Assumptions in `README.md`; verify the README matches the
       schema in 1.1
-- [ ] 1.4 Add `src/shared/names.test.ts` covering the spec's name-format scenarios (`Dj_Mix-2` valid,
+- [x] 1.4 Add `src/shared/names.test.ts` covering the spec's name-format scenarios (`Dj_Mix-2` valid,
       `" DJ "` trimmed to `DJ`, `d j` and `dj!` rejected, empty and whitespace-only rejected, 32 chars
       accepted, 33 rejected) and `nameKey()`; verify `npm test`, `npm run lint` and
       `npm run typecheck` pass
