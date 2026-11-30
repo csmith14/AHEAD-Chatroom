@@ -19,16 +19,16 @@ Suggested commit: `Add shared message schemas and Socket.IO event types`
 
 Suggested commit: `Add messages table and message service`
 
-- [ ] 2.1 Add the `messages` table to `src/server/db/schema.ts` (identity `id`, unique `client_id`
+- [x] 2.1 Add the `messages` table to `src/server/db/schema.ts` (identity `id`, unique `client_id`
       uuid, `user_id` referencing `users`, `body` with the `char_length` 1–2,000 check, `created_at`
       defaulting to now) and run `npm run db:generate`; verify the migration SQL contains the foreign
       key, unique constraint and check constraint, and `npm run db:migrate` applies it
-- [ ] 2.2 Add `src/server/services/messages.ts` with `createMessage(db, author, { clientId, body })`
+- [x] 2.2 Add `src/server/services/messages.ts` with `createMessage(db, author, { clientId, body })`
       (`INSERT ... ON CONFLICT (client_id) DO NOTHING RETURNING`; on conflict return the existing row
       flagged `existing`, or reject it if it belongs to another user) and `listMessages(db)` (newest
       50 by `id DESC`, joined to `users`, returned ascending), taking the database as a parameter
       with no Socket.IO imports; verify with `npm run typecheck`
-- [ ] 2.3 Add `src/server/services/messages.test.ts` (PGlite): create returns the message with its
+- [x] 2.3 Add `src/server/services/messages.test.ts` (PGlite): create returns the message with its
       author; the same `clientId` twice stores one row and flags the second as `existing`; the same
       `clientId` from another user is rejected; `listMessages` returns at most 50, the newest,
       ascending, with author names; the database check rejects an empty and a 2,001-character body;
