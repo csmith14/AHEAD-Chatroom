@@ -7,25 +7,26 @@ See [`instructions.md`](./instructions.md) for the full brief.
 
 ## Stack
 
-| Concern          | Choice                                                  |
-| ---------------- | ------------------------------------------------------- |
-| Server           | Node.js, Express (HTTP), Socket.IO                      |
-| Client           | React 19, bundled with esbuild                          |
-| Styling          | Tailwind CSS v4 (CLI)                                   |
-| Real-time        | Socket.IO (`socket.io-client` in the browser)           |
-| Server datastore | PostgreSQL (`pg`)                                       |
-| Client datastore | SQLite in the browser (`@sqlite.org/sqlite-wasm`)       |
-| Language         | TypeScript (compiled by esbuild, type-checked by `tsc`) |
-| Tests / lint     | Vitest, ESLint, Prettier                                |
+| Concern      | Choice                                                  |
+| ------------ | ------------------------------------------------------- |
+| Server       | Node.js, Express (HTTP), Socket.IO                      |
+| Client       | React 19, bundled with esbuild                          |
+| Styling      | Tailwind CSS v4 (CLI)                                   |
+| Real-time    | Socket.IO (`socket.io-client` in the browser)           |
+| Datastore    | PostgreSQL via Drizzle ORM; migrations with drizzle-kit |
+| Validation   | Zod (schemas shared by client and server)               |
+| Language     | TypeScript (esbuild for builds, tsx in development)     |
+| Tests / lint | Vitest + Testing Library (jsdom), ESLint, Prettier      |
 
 ## Setup
 
-Prerequisites: **Node.js 22+** and **Docker** (for Postgres; any Postgres 14+ works if you set `DATABASE_URL`).
+Prerequisites: **Node.js 22+** and **Docker** (for Postgres; any Postgres 14+ works if you set `DATABASE_URL`). If port 5432 is already in use, set `POSTGRES_PORT` in `.env` and update `DATABASE_URL` to match.
 
 ```sh
 npm install
 cp .env.example .env      # adjust PORT / DATABASE_URL if needed
 npm run db:up             # start Postgres in Docker
+npm run db:migrate        # create the database tables
 npm run dev               # build in watch mode and run the server
 ```
 
@@ -33,16 +34,19 @@ Then open <http://localhost:3000>.
 
 ## Scripts
 
-| Script                      | What it does                                                 |
-| --------------------------- | ------------------------------------------------------------ |
-| `npm run dev`               | Watch-build client, server and CSS; restart server on change |
-| `npm run build`             | Production build into `build/`                               |
-| `npm start`                 | Run the built server                                         |
-| `npm run db:up` / `db:down` | Start / stop the local Postgres container                    |
-| `npm test`                  | Run tests (Vitest)                                           |
-| `npm run typecheck`         | Type-check with `tsc`                                        |
-| `npm run lint`              | Lint with ESLint                                             |
-| `npm run format`            | Format with Prettier                                         |
+| Script                      | What it does                                                |
+| --------------------------- | ----------------------------------------------------------- |
+| `npm run dev`               | Watch-build client and CSS; run the server with `tsx watch` |
+| `npm run build`             | Production build into `build/`                              |
+| `npm start`                 | Run the built server                                        |
+| `npm run db:up` / `db:down` | Start / stop the local Postgres container                   |
+| `npm run db:generate`       | Generate a migration from changes to the Drizzle schema     |
+| `npm run db:migrate`        | Apply pending migrations                                    |
+| `npm run db:studio`         | Browse the database in Drizzle Studio                       |
+| `npm test`                  | Run tests (Vitest)                                          |
+| `npm run typecheck`         | Type-check with `tsc`                                       |
+| `npm run lint`              | Lint with ESLint                                            |
+| `npm run format`            | Format with Prettier                                        |
 
 ## Project layout
 
@@ -51,17 +55,19 @@ src/
   client/              React app (browser)
     components/        Reusable UI components
     hooks/             React hooks
-    db/                Local SQLite (wasm) access
-    realtime/          WebSocket client
+    realtime/          Socket.IO client
     index.html  main.tsx  App.tsx  styles.css
   server/              Node.js server
     http/              HTTP routes
-    realtime/          WebSocket hub and presence
+    realtime/          Socket.IO server and presence
     services/          Application logic
-    db/                Postgres access
-      migrations/      SQL schema migrations
+    db/                Postgres access (Drizzle)
+      schema.ts        Table definitions
+      client.ts        Database connection
+      migrations/      Generated SQL migrations
     index.ts           Entry point
-  shared/              Types and protocol shared by client and server
+  shared/              Zod schemas, types and event names shared by client and server
+drizzle.config.ts      drizzle-kit configuration
 scripts/build.mjs      esbuild build script
 build/                 Build output (git-ignored)
   public/              Static client assets
@@ -81,7 +87,13 @@ custom infrastructure is written only when a significant tradeoff requires it.
 
 For example, real-time transport uses Socket.IO rather than the lower-level `ws` library. Socket.IO
 provides reconnection, heartbeats, rooms, acknowledgements and a multi-server adapter out of the box, which
-would otherwise have to be written by hand.
+would otherwise have to be written by hand. Likewise, Drizzle handles schema migrations and typed queries,
+and Zod handles input validation.
+
+The browser keeps no local database: Postgres is the single source of truth, and the client holds state in
+memory and reloads it from the server on connect. A browser SQLite cache was considered and dropped,
+because the brief only requires server-side persistence and keeping two databases in sync would add code
+without a matching benefit.
 
 _More TBD._
 

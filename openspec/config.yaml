@@ -16,8 +16,10 @@ context: |
   Tailwind v4, TypeScript.
   Real-time: Socket.IO. Do not use managed real-time backends
   (Firebase, Supabase Realtime, Pusher, Ably, etc.).
-  Datastores: PostgreSQL on the server is the source of truth. SQLite (sqlite-wasm) in the browser
-  is a local cache only, never authoritative.
+  Datastore: PostgreSQL on the server, accessed through Drizzle ORM; schema changes go through
+  drizzle-kit migrations. The client keeps state in memory and loads it from the server on connect;
+  there is no client-side database.
+  Validation: Zod schemas in src/shared, used by both client and server.
 
   Hard requirements from the brief:
   - Users and messages persist across server restarts.
