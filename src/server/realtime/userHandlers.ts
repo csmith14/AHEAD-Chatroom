@@ -4,7 +4,7 @@ import type { JoinAck, User } from '../../shared/events';
 import { nameSchema } from '../../shared/names';
 import type { Database } from '../db/types';
 import { findOrCreateUser, listUsers } from '../services/users';
-import { connectionCount, isOnline, onlineUserIds, userRoom } from './presence';
+import { connectionCount, isOnline, JOINED_ROOM, onlineUserIds, userRoom } from './presence';
 import type { ChatServer, ChatSocket } from './types';
 
 export function registerUserHandlers(io: ChatServer, db: Database): void {
@@ -81,15 +81,21 @@ async function join(
   const alreadyJoined = previous?.id === user.id;
   if (previous && !alreadyJoined) leave(io, socket, previous);
 
-  socket.join(userRoom(user.id));
+  // Joined in the same synchronous block as the user's room, so a cancelled join never receives
+  // messages.
+  socket.join([userRoom(user.id), JOINED_ROOM]);
   socket.data.user = user;
   ack({ ok: true, user });
   if (!alreadyJoined && connectionCount(io, user.id) === 1) io.emit('user:online', user);
 }
 
-/** Removes the socket from the user's room; broadcasts offline if it was the user's last connection. */
+/**
+ * Removes the socket from the user's room and the joined room; broadcasts offline if it was the
+ * user's last connection.
+ */
 function leave(io: ChatServer, socket: ChatSocket, user: User): void {
   socket.leave(userRoom(user.id));
+  socket.leave(JOINED_ROOM);
   socket.data.user = undefined;
   if (!isOnline(io, user.id)) io.emit('user:offline', { id: user.id });
 }

@@ -102,6 +102,18 @@ by both the join form and the server):
 - A browser is one session: every tab is joined as the same user, and joining as someone else in one
   tab switches them all.
 
+### Messages
+
+- Surrounding whitespace, including blank lines, is trimmed; line breaks inside a message are kept.
+- After trimming, a message must be 1 to 2,000 characters. The composer, the server
+  (`src/shared/messages.ts`) and a database check constraint all enforce the length; the composer
+  and server also reject whitespace-only messages.
+- Messages are plain text: markup such as `<b>hi</b>` is shown literally.
+- Enter sends; Shift+Enter starts a new line.
+- Only joined users see messages; the lobby shows just the user list.
+- Joining shows the 50 most recent messages. Older messages aren't reachable yet; that's the next
+  slice.
+
 ## Architecture and design
 
 **Guiding principle:** the aim is a reliable, industry-standard application with as little custom code as
@@ -122,16 +134,19 @@ without a matching benefit.
 
 The app has a single shared chat room that every joined user enters; there is no room model or room
 selection. Each browser tab opens one Socket.IO connection as soon as the page loads, before the
-visitor joins, and that connection carries everything: the user list, joining, logging out and
-presence.
+visitor joins, and that connection carries everything: the user list, joining, logging out,
+presence and messages.
 
-| Direction        | Event            | Payload                                                       |
-| ---------------- | ---------------- | ------------------------------------------------------------- |
-| server -> client | `users:snapshot` | every user with an `online` flag, sent on each new connection |
-| server -> client | `user:online`    | `{ id, name }`: a user's first connection joined              |
-| server -> client | `user:offline`   | `{ id }`: a user's last connection left                       |
-| client -> server | `user:join`      | `{ name }`, acknowledged with the user or an error            |
-| client -> server | `user:logout`    | acknowledged                                                  |
+| Direction        | Event              | Payload                                                                |
+| ---------------- | ------------------ | ---------------------------------------------------------------------- |
+| server -> client | `users:snapshot`   | every user with an `online` flag, sent on each new connection          |
+| server -> client | `user:online`      | `{ id, name }`: a user's first connection joined                       |
+| server -> client | `user:offline`     | `{ id }`: a user's last connection left                                |
+| client -> server | `user:join`        | `{ name }`, acknowledged with the user or an error                     |
+| client -> server | `user:logout`      | acknowledged                                                           |
+| client -> server | `messages:history` | the newest 50 messages, oldest first (joined sockets only)             |
+| client -> server | `message:send`     | `{ clientId, body }`, acknowledged with the stored message or an error |
+| server -> client | `message:new`      | a stored message, sent to every joined socket                          |
 
 The event types live in `src/shared/events.ts` and type both ends. A fresh snapshot on every
 (re)connection means a client that missed events during a drop or a server restart resyncs on its own.
@@ -170,6 +185,33 @@ Room membership is read synchronously from Socket.IO's in-memory adapter, and No
 loop, so two tabs joining or leaving at the same moment can't both think they were first or last.
 Joining involves one database call, so the join handler checks afterwards whether the socket
 disconnected, logged out or joined again in the meantime, and if so discards the stale join.
+
+### Messages: how one message fans out
+
+```
+ sender tab            server                                   every joined tab
+ ----------            ------                                   ----------------
+ message:send   --->   joined? valid? (shared Zod schema)
+ {clientId, body}      INSERT ... ON CONFLICT (client_id) DO NOTHING
+                       new row?  --> io.to('joined').emit('message:new')  --->  merge by id
+                <---   ack with the stored message                              (sender too)
+```
+
+- **Who receives it:** every joined socket is also in one internal Socket.IO room, `joined`, entered
+  in the same step as the user's presence room and left on logout. Messages are broadcast to that
+  room, so all of a user's tabs get them and lobby visitors don't. Like the per-user rooms, it groups
+  connections; it is not a chat room.
+- **Exactly once per tab:** the client keeps messages keyed by id and merges every source (the
+  history page, its own send's ack, `message:new`) into that one list, so a message that arrives
+  twice, or arrives before the history page, still shows once and in order. The client subscribes to
+  `message:new` before asking for history, so a message sent while history loads is never missed.
+- **Idempotent send:** the composer gives each message a random `clientId` (UUID), unique in the
+  database. If a send times out, the text and `clientId` are kept, so sending again can't store a
+  duplicate: the server finds the stored message, acks it, and doesn't broadcast it again. If the
+  timed-out message turns up in `message:new`, the composer recognises its `clientId` and clears.
+  This is the standard idempotency-key pattern, and costs one column.
+- **History** is a keyset read on the primary key (`ORDER BY id DESC LIMIT 50`), so it costs the same
+  at 100 messages or 100,000.
 
 ## Known limitations and tradeoffs
 

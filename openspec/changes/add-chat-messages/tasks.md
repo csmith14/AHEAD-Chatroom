@@ -38,22 +38,22 @@ Suggested commit: `Add messages table and message service`
 
 Suggested commit: `Add message history, send and broadcast handlers`
 
-- [ ] 3.1 Add `JOINED_ROOM` and join it in the join handler's synchronous block in
+- [x] 3.1 Add `JOINED_ROOM` and join it in the join handler's synchronous block in
       `src/server/realtime/userHandlers.ts`; leave it in `leave()` (design decision 5); verify the
       existing `userHandlers.test.ts` still passes
-- [ ] 3.2 Add `src/server/realtime/messageHandlers.ts`: `messages:history` and `message:send`, both
+- [x] 3.2 Add `src/server/realtime/messageHandlers.ts`: `messages:history` and `message:send`, both
       refusing `not-joined`; send validates with the shared schema (`invalid`), captures the author,
       calls `createMessage` (`server` on error), broadcasts `message:new` to `JOINED_ROOM` only for a
       new insert, and acks if still connected; register it in `src/server/realtime/index.ts`; verify
       with `npm run typecheck`
-- [ ] 3.3 Add `src/server/realtime/messageHandlers.test.ts` (real Socket.IO server, `socket.io-client`,
+- [x] 3.3 Add `src/server/realtime/messageHandlers.test.ts` (real Socket.IO server, `socket.io-client`,
       PGlite): an unjoined socket is refused for history and send and nothing is stored; a joined
       send is acked and every joined socket, including the sender's second socket, gets one
       `message:new`; a lobby socket gets none; a logged-out socket gets none; an invalid body is
       refused and nothing is stored; resending the same `clientId` acks the same message without a
       second broadcast; history returns the newest page in order; verify `npm test`, `npm run lint`
       and `npm run typecheck` pass
-- [ ] 3.4 Update `README.md`: message rules under Assumptions; how a message fans out (send, insert,
+- [x] 3.4 Update `README.md`: message rules under Assumptions; how a message fans out (send, insert,
       broadcast to the joined room, merge by id) and the idempotent send under Architecture; verify
       against `design.md`
 

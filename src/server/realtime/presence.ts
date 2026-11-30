@@ -8,6 +8,12 @@ import type { ChatServer } from './types';
 
 const USER_ROOM_PREFIX = 'user:';
 
+/**
+ * Every joined socket, whichever user it is joined as. Messages are broadcast here, so lobby
+ * visitors don't receive them. A group of connections, not a chat room (there is only one).
+ */
+export const JOINED_ROOM = 'joined';
+
 export function userRoom(userId: number): string {
   return `${USER_ROOM_PREFIX}${userId}`;
 }
