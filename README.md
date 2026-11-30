@@ -78,6 +78,8 @@ build/                 Build output (git-ignored)
   public/              Static client assets
   server/              Bundled server
 openspec/              OpenSpec specs and change proposals
+docs/prompt-log.md     Prompts given to the AI assistant
+AGENTS.md  CLAUDE.md  Instructions for AI assistants
 ```
 
 ## Assumptions
@@ -317,4 +319,43 @@ more exist, so each costs the same at 100 messages or 100,000:
 
 ## AI usage
 
-_TBD_
+I built this with an AI coding assistant (Claude Code, running Claude Opus 5.5), using it to plan
+and write code while I set the direction, made the design decisions and reviewed each step. The full
+sequence of prompts is in [`docs/prompt-log.md`](docs/prompt-log.md).
+
+**Instruction files** (all in the repo):
+
+- [`AGENTS.md`](AGENTS.md): tool-neutral instructions: the engineering direction (standard libraries
+  over hand-rolled code), where each concern lives in `src/`, the single-room rule, vertical slices,
+  and the commit workflow. [`CLAUDE.md`](CLAUDE.md) only imports it.
+- [`openspec/config.yaml`](openspec/config.yaml): project context and rules for every plan, such as
+  addressing the brief's edge-case scenarios in each design and ending every task group with tests.
+
+**Workflow.** Each feature went through [OpenSpec](https://github.com/Fission-AI/OpenSpec): explore
+the problem, write a proposal, spec, design and task list, implement it, then archive it, which
+updates the main specs in [`openspec/specs/`](openspec/specs) and this README. The planning
+documents for all three slices are in [`openspec/changes/archive/`](openspec/changes/archive). Each
+change is a vertical slice (database, server and client together), and each task group is one
+commit. I approved every commit, and I tested every slice by hand in the browser (multiple tabs and
+browsers, offline mode, server restarts) before archiving it.
+
+**Where I steered.**
+
+- The assistant first chose the low-level `ws` library, arguing that writing the fan-out and presence
+  logic by hand would be worth showing. I changed it to Socket.IO: the point of the exercise is
+  structure, not volume of code. That became the project's guiding principle, and it led to dropping
+  a browser-side SQLite cache and a hand-rolled migration runner in favour of Drizzle.
+- I required every change to be a vertical slice rather than layer-by-layer work.
+- I made the product decisions in each exploration: name rules, logout per browser, a socket
+  snapshot for the user list, joined users only for messages, and catch-up after reconnects.
+- I revised plans before implementing them: for the lobby, adding a guard against disconnects during
+  a join and buffering of early presence events; for messages, splitting history paging into its own
+  slice, choosing a Load older button over virtualization and infinite scroll, and adding idempotent
+  sends.
+
+**What I checked.** Each task group had to pass typecheck, lint and tests before I committed it
+(126 tests across server integration tests with a real Socket.IO server and in-memory Postgres, and
+client tests with Testing Library). The assistant also made mistakes I caught or it caught on review:
+a commit that rewrote my own configuration commit (reset and redone), a design note that overstated a
+Socket.IO risk (corrected after checking the library source), and several test bugs found when tests
+failed. I can explain any part of the code.
