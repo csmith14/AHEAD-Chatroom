@@ -1,32 +1,57 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+# Constraints that guide every OpenSpec artifact. Keep discoverable codebase
+# facts (file layout, scripts) out; those live in the README and the code.
+context: |
+  Take-home exercise: a real-time chat app with a single shared room. The brief is in instructions.md.
+  Target roughly 2-3 hours of core work; prefer a clear, honest, partly unfinished solution over polish.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Stack: Node.js server (Express + ws), React client bundled by esbuild, Tailwind v4, TypeScript.
+  Real-time: raw WebSockets via the `ws` library. Do not use managed real-time backends
+  (Firebase, Supabase Realtime, Pusher, Ably, etc.).
+  Datastores: PostgreSQL on the server is the source of truth. SQLite (sqlite-wasm) in the browser
+  is a local cache only, never authoritative.
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+  Hard requirements from the brief:
+  - Users and messages persist across server restarts.
+  - Online/offline status is NOT persisted; derive it from live WebSocket connections.
+  - No authentication: joining with an existing name rejoins as that user.
+  - Updates (messages and presence) must be live without a page refresh.
+  - Out of scope: auth, DMs, multiple rooms, editing/deleting messages, typing indicators,
+    read receipts, uploads, visual design, deployment.
+
+  Reviewers care about separation of concerns (UI / application logic / data access),
+  reusable UI components, how events fan out to clients, and edge-case handling.
+
+rules:
+  proposal:
+    - State what is explicitly out of scope for the change.
+    - Keep proposals short; link to instructions.md rather than restating it.
+  design:
+    - >-
+      Where relevant, address the brief's scenarios (instructions.md section 5): multiple tabs/devices,
+      page refresh, unclean disconnects, concurrent joins with the same name, names differing by
+      case/whitespace, empty or very long messages, server restart, and 100,000+ messages.
+      For each, state how it is handled or why it is deferred.
+    - Record notable decisions and their tradeoffs so they can feed the README.
+    - Note how the design behaves with multiple server instances, even if not supported.
+  tasks:
+    - >-
+      Group tasks so each group is one small, coherent commit; give each group a suggested commit
+      message.
+    - End every task group with a task to add or update tests (Vitest) for what that group adds.
+    - Each group must leave typecheck, lint and tests passing.
+
+operations:
+  apply:
+    guidance:
+      - >-
+        After each task group, run `npm run typecheck`, `npm run lint` and `npm test`. If they pass,
+        propose a commit message and ask the user before committing. Never commit without approval.
+      - Do not implement anything listed as out of scope in instructions.md.
+  archive:
+    guidance:
+      - >-
+        Before archiving, update README.md (Assumptions, Architecture and design, Known limitations
+        and tradeoffs, What I'd do with more time) with the change's decisions, assumptions and
+        deferred scenarios.
