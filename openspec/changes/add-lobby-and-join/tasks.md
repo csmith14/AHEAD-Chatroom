@@ -86,25 +86,25 @@ Suggested commit: `Add Socket.IO server with join, logout and presence`
 
 Suggested commit: `Add lobby, join form and session handling to the client`
 
-- [ ] 4.1 Add `src/client/realtime/socket.ts`: a typed `socket.io-client` instance using the shared event
+- [x] 4.1 Add `src/client/realtime/socket.ts`: a typed `socket.io-client` instance using the shared event
       types; verify with `npm run typecheck`
-- [ ] 4.2 Add `src/client/hooks/useUsers.ts`: takes the socket as a parameter; a reducer applying
+- [x] 4.2 Add `src/client/hooks/useUsers.ts`: takes the socket as a parameter; a reducer applying
       `users:snapshot`, `user:online` (upsert) and `user:offline`; presence events that arrive on a
       connection before its snapshot are buffered and replayed in order after it, and the buffer
       resets on each `connect` (design decision 1); returns users sorted by name; verify with
       `npm run typecheck`
-- [ ] 4.3 Add `src/client/hooks/useSession.ts`: takes the socket as a parameter; join (store the name
+- [x] 4.3 Add `src/client/hooks/useSession.ts`: takes the socket as a parameter; join (store the name
       in `localStorage` on success); auto rejoin on every socket `connect` when a name is remembered,
       forgetting it only on a `kind: 'invalid'` rejection and keeping it on `kind: 'server'` or an ack
       timeout; logout (emit `user:logout`, clear storage); follow any change to the stored name from
       another tab via the `storage` event (removed: log out to the lobby; set to a different name:
       join as that name); wrap `localStorage` access in try/catch; verify with `npm run typecheck`
-- [ ] 4.4 Add components `UserList` (names with online/offline status), `JoinForm` (validates with the
+- [x] 4.4 Add components `UserList` (names with online/offline status), `JoinForm` (validates with the
       shared schema, shows the error, shows server errors from the ack), `Lobby` (list + form),
       `Room` (placeholder for the single shared room with the user list, current user and a logout
       button), and wire them into `App` (lobby when not joined, room when joined), passing the socket
       from `socket.ts` to the hooks; verify `npm run build` succeeds
-- [ ] 4.5 Add client tests (Testing Library, jsdom) using a fake socket: the `useUsers` reducer handles
+- [x] 4.5 Add client tests (Testing Library, jsdom) using a fake socket: the `useUsers` reducer handles
       snapshot, a new user coming online, an existing user going online and offline, and events
       received before the snapshot are replayed after it (a user missing from the snapshot still
       appears); `JoinForm` shows the right error for invalid names and does not submit; `UserList`
