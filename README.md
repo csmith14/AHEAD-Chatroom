@@ -320,8 +320,18 @@ more exist, so each costs the same at 100 messages or 100,000:
 ## AI usage
 
 I built this with an AI coding assistant (Claude Code, running Claude Opus 5.5), using it to plan
-and write code while I set the direction, made the design decisions and reviewed each step. The full
-sequence of prompts is in [`docs/prompt-log.md`](docs/prompt-log.md).
+and write code while I set the direction, made the design decisions and reviewed each step.
+
+I ran **two agents at the same time**, both Claude Code sessions in the same repository:
+
+- a **build session** that explored each feature, wrote the OpenSpec plans, implemented them and
+  archived them: prompts in [`docs/prompt-log.md`](docs/prompt-log.md);
+- a **review session** that checked each plan against the brief, `AGENTS.md` and the OpenSpec config
+  before implementation started, and revised it with me: prompts in
+  [`docs/prompt-log-review.md`](docs/prompt-log-review.md).
+
+The review session produced the plan revisions described under "Where I steered" below (commits
+`73626c1` and `74fd017`), while the build session did the implementation.
 
 **Instruction files** (all in the repo):
 

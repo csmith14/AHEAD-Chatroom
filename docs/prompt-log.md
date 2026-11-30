@@ -4,8 +4,13 @@ Every prompt I gave the AI assistant (Claude Code, Claude Opus 5.5) in the main 
 order and verbatim, with a one-line note on what came of each. Slash commands such as
 `/openspec-explore` run the [OpenSpec](https://github.com/Fission-AI/OpenSpec) workflow skills.
 
+I ran two agents at the same time: this build session, and a second Claude Code session that
+reviewed each plan before implementation and revised it with me. Its prompts are in
+[`prompt-log-review.md`](prompt-log-review.md). The two shared one working tree and git history.
+
 Answers given through the assistant's multiple-choice question prompts are listed as answers.
-Commits made outside this session are marked where they fall in the history. The assistant's own
+Commits made outside this session are marked where they fall in the history; `73626c1` and `74fd017`
+came from the review session, and the rest were made by hand. The assistant's own
 instructions live in [`AGENTS.md`](../AGENTS.md) (with [`CLAUDE.md`](../CLAUDE.md) importing it) and
 [`openspec/config.yaml`](../openspec/config.yaml).
 
