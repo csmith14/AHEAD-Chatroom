@@ -23,14 +23,14 @@ Suggested commit: `Add before/after cursors to message history`
 
 Suggested commit: `Keep the room on screen while rejoining after a reconnect`
 
-- [ ] 2.1 Update `src/client/hooks/useSession.ts`: on `connect` with a user shown and the same name,
+- [x] 2.1 Update `src/client/hooks/useSession.ts`: on `connect` with a user shown and the same name,
       keep `status` `joined` during the rejoin; increment `joinCount` on every successful join; on
       `server` error or timeout keep the room and set `rejoinError`; add `retryRejoin()`; `invalid`
       and user switches behave as before (design decision 3); verify with `npm run typecheck`
-- [ ] 2.2 In `App` and `Room`, key `Room` by user id, show `rejoinError` with a Try again button, and
+- [x] 2.2 In `App` and `Room`, key `Room` by user id, show `rejoinError` with a Try again button, and
       keep the "Rejoining…" screen only for the first load of a remembered session; verify
       `npm run build` succeeds
-- [ ] 2.3 Update `useSession` tests: a reconnect as the same user never leaves `joined` and increments
+- [x] 2.3 Update `useSession` tests: a reconnect as the same user never leaves `joined` and increments
       `joinCount`; a `server` failure keeps `joined` with `rejoinError` and `retryRejoin()` succeeds;
       `invalid` still returns to the lobby and forgets the name; a storage event with a different
       name joins as it; verify `npm test`, `npm run lint` and `npm run typecheck` pass

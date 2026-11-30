@@ -22,7 +22,18 @@ export function App({ socket }: { socket: ChatClientSocket }) {
     <main className="mx-auto max-w-2xl space-y-6 p-6">
       <h1 className="text-2xl font-semibold">AHEAD Chatroom</h1>
       {session.status === 'joined' && session.user ? (
-        <Room socket={socket} user={session.user} users={users} loaded={loaded} onLogout={session.logout} />
+        // Keyed by user: a switch to another user (from another tab) remounts the room with a fresh
+        // conversation, while a silent rejoin as the same user keeps it, with its draft and messages.
+        <Room
+          key={session.user.id}
+          socket={socket}
+          user={session.user}
+          users={users}
+          loaded={loaded}
+          rejoinError={session.rejoinError}
+          onRetryRejoin={session.retryRejoin}
+          onLogout={session.logout}
+        />
       ) : session.status === 'joining' ? (
         <p className="text-gray-500">Rejoining…</p>
       ) : (

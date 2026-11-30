@@ -116,4 +116,82 @@ describe('useSession', () => {
     expect(socket.emitWithAck).not.toHaveBeenCalled();
     expect(hook.result.current.status).toBe('joined');
   });
+
+  test('another tab setting a different name counts as a new join', async () => {
+    const { socket, hook, connect } = setup();
+    connect();
+    await act(() => hook.result.current.join('dj'));
+    socket.respondToJoin((name) => ({ ok: true, user: { id: 2, name } }));
+
+    changeInOtherTab('sam');
+
+    await vi.waitFor(() => expect(hook.result.current.joinCount).toBe(2));
+  });
+});
+
+describe('useSession: reconnecting as the user already shown', () => {
+  /** Joins as dj, then records every status rendered from that point on. */
+  async function joinedAsDj() {
+    const socket = createFakeSocket();
+    const statuses: string[] = [];
+    const hook = renderHook(() => {
+      const session = useSession(socket.asSocket());
+      statuses.push(session.status);
+      return session;
+    });
+    act(() => void socket.connect());
+    await act(() => hook.result.current.join('dj'));
+    statuses.length = 0;
+    const reconnect = () =>
+      act(() => {
+        socket.disconnect();
+        socket.connect();
+      });
+    return { socket, hook, statuses, reconnect };
+  }
+
+  test('stays joined throughout and increments joinCount', async () => {
+    const { socket, hook, statuses, reconnect } = await joinedAsDj();
+    expect(hook.result.current.joinCount).toBe(1);
+
+    reconnect();
+
+    await vi.waitFor(() => expect(hook.result.current.joinCount).toBe(2));
+    expect(socket.emitWithAck).toHaveBeenLastCalledWith('user:join', { name: 'dj' });
+    expect(new Set(statuses)).toEqual(new Set(['joined']));
+  });
+
+  test('a server failure keeps the room with rejoinError, and retryRejoin succeeds', async () => {
+    const { socket, hook, statuses, reconnect } = await joinedAsDj();
+    socket.respondToJoin(() => ({
+      ok: false,
+      error: { kind: 'server', message: 'Could not join. Please try again.' },
+    }));
+
+    reconnect();
+    await vi.waitFor(() => expect(hook.result.current.rejoinError).toBe('Could not join. Please try again.'));
+    expect(hook.result.current.status).toBe('joined');
+    expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBe('dj');
+
+    socket.respondToJoin((name) => ({ ok: true, user: { id: 1, name } }));
+    act(() => hook.result.current.retryRejoin());
+
+    await vi.waitFor(() => expect(hook.result.current.rejoinError).toBeNull());
+    expect(hook.result.current.joinCount).toBe(2);
+    expect(new Set(statuses)).toEqual(new Set(['joined']));
+  });
+
+  test('an invalid-name rejection still returns to the lobby and forgets the name', async () => {
+    const { socket, hook, reconnect } = await joinedAsDj();
+    socket.respondToJoin(() => ({
+      ok: false,
+      error: { kind: 'invalid', message: 'Name may only contain letters, digits, - and _.' },
+    }));
+
+    reconnect();
+
+    await vi.waitFor(() => expect(hook.result.current.status).toBe('lobby'));
+    expect(hook.result.current.user).toBeNull();
+    expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
 });

@@ -6,6 +6,9 @@
 //   connection.
 // - Other tabs follow changes to the stored name through the browser's `storage` event: removed means
 //   log out, a different name means join as it.
+// - Rejoining as the user already shown (after a reconnect) is silent: `status` stays `joined`, so the
+//   room, its draft and its messages stay on screen. A `server` failure then keeps the room and sets
+//   `rejoinError` for a Try again button; `invalid` still returns to the lobby.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JoinAck, User } from '../../shared/events';
 import type { ChatClientSocket } from '../realtime/socket';
@@ -14,11 +17,18 @@ export const SESSION_STORAGE_KEY = 'chat.name';
 const JOIN_TIMEOUT_MS = 5000;
 
 export interface Session {
-  /** `joining` is shown only while rejoining automatically; the join form tracks its own submits. */
+  /**
+   * `joining` is shown only while rejoining automatically from the lobby (first load of a remembered
+   * session, or another tab switching user); the join form tracks its own submits.
+   */
   status: 'lobby' | 'joining' | 'joined';
   user: User | null;
   /** Why the last automatic rejoin failed, shown in the lobby. */
   error: string | null;
+  /** Why a silent rejoin failed while the room stayed on screen, shown in the room. */
+  rejoinError: string | null;
+  /** Incremented on every successful join, so the room can catch up after a rejoin. */
+  joinCount: number;
 }
 
 export function useSession(socket: ChatClientSocket) {
@@ -26,6 +36,8 @@ export function useSession(socket: ChatClientSocket) {
     status: readName() ? 'joining' : 'lobby',
     user: null,
     error: null,
+    rejoinError: null,
+    joinCount: 0,
   }));
   const userRef = useRef<User | null>(null);
   useEffect(() => {
@@ -34,7 +46,17 @@ export function useSession(socket: ChatClientSocket) {
 
   const onJoined = useCallback((user: User) => {
     writeName(user.name);
-    setSession({ status: 'joined', user, error: null });
+    setSession((s) => ({
+      status: 'joined',
+      user,
+      error: null,
+      rejoinError: null,
+      joinCount: s.joinCount + 1,
+    }));
+  }, []);
+
+  const toLobby = useCallback((error: string | null) => {
+    setSession((s) => ({ ...s, status: 'lobby', user: null, error, rejoinError: null }));
   }, []);
 
   /** Joins from the join form. Returns the result so the form can show errors. */
@@ -49,20 +71,33 @@ export function useSession(socket: ChatClientSocket) {
 
   const rejoin = useCallback(
     async (name: string) => {
-      setSession((s) => ({ ...s, status: 'joining', error: null }));
+      // Same user already shown (a reconnect): keep the room on screen while rejoining.
+      const silent = userRef.current?.name === name;
+      if (!silent) setSession((s) => ({ ...s, status: 'joining', error: null }));
+
       const ack = await requestJoin(socket, name);
       if (ack.ok) return onJoined(ack.user);
-      if (ack.error.kind === 'invalid') clearName();
-      setSession({ status: 'lobby', user: null, error: ack.error.message });
+      if (ack.error.kind === 'invalid') {
+        clearName();
+        return toLobby(ack.error.message);
+      }
+      if (silent) setSession((s) => ({ ...s, rejoinError: ack.error.message }));
+      else toLobby(ack.error.message);
     },
-    [socket, onJoined],
+    [socket, onJoined, toLobby],
   );
+
+  /** The room's Try again button after a silent rejoin failed. */
+  const retryRejoin = useCallback(() => {
+    const name = readName() ?? userRef.current?.name;
+    if (name) void rejoin(name);
+  }, [rejoin]);
 
   /** Leaves on this tab only; `logout` also clears storage so the other tabs follow. */
   const leave = useCallback(() => {
     socket.emit('user:logout', () => {});
-    setSession({ status: 'lobby', user: null, error: null });
-  }, [socket]);
+    toLobby(null);
+  }, [socket, toLobby]);
 
   const logout = useCallback(() => {
     clearName();
@@ -90,7 +125,7 @@ export function useSession(socket: ChatClientSocket) {
     };
   }, [socket, rejoin, leave]);
 
-  return { ...session, join, logout };
+  return { ...session, join, logout, retryRejoin };
 }
 
 async function requestJoin(socket: ChatClientSocket, name: string): Promise<JoinAck> {

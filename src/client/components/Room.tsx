@@ -12,11 +12,17 @@ interface RoomProps {
   user: User;
   users: UserWithStatus[];
   loaded: boolean;
+  /** Why rejoining after a reconnect failed; the room stays on screen with a Try again button. */
+  rejoinError: string | null;
+  onRetryRejoin: () => void;
   onLogout: () => void;
 }
 
-/** The single shared chat room. Mounted only while joined, so its messages load fresh on each join. */
-export function Room({ socket, user, users, loaded, onLogout }: RoomProps) {
+/**
+ * The single shared chat room. Stays mounted across reconnects as the same user (keyed by user id in
+ * `App`), so the draft and loaded messages survive.
+ */
+export function Room({ socket, user, users, loaded, rejoinError, onRetryRejoin, onLogout }: RoomProps) {
   const connected = useConnection(socket);
   const { messages, loading, error, send } = useMessages(socket);
   const deliveredClientIds = useMemo(() => new Set(messages.map((m) => m.clientId)), [messages]);
@@ -31,6 +37,14 @@ export function Room({ socket, user, users, loaded, onLogout }: RoomProps) {
           Log out
         </button>
       </div>
+      {rejoinError && (
+        <div role="alert" className="flex items-center justify-between gap-4 rounded bg-red-50 p-3">
+          <p className="text-sm text-red-700">Couldn't rejoin the chat: {rejoinError}</p>
+          <button type="button" onClick={onRetryRejoin} className="rounded border border-red-300 px-3 py-1">
+            Try again
+          </button>
+        </div>
+      )}
       <section aria-labelledby="messages-heading" className="space-y-2">
         <h2 id="messages-heading" className="text-lg font-semibold">
           Messages
