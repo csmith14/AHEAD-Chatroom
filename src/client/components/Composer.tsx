@@ -5,11 +5,17 @@ import { messageBodySchema, type SendMessagePayload } from '../../shared/message
 interface ComposerProps {
   onSend: (payload: SendMessagePayload) => Promise<SendAck>;
   connected: boolean;
+  /**
+   * Connected but no longer joined (a rejoin failed): the server would refuse sends, so sending is
+   * paused until the user rejoins with Try again.
+   */
+  paused?: boolean;
   /** `clientId`s of messages already shown, so a timed-out send that was stored after all clears. */
   deliveredClientIds: ReadonlySet<string>;
 }
 
-export function Composer({ onSend, connected, deliveredClientIds }: ComposerProps) {
+export function Composer({ onSend, connected, paused = false, deliveredClientIds }: ComposerProps) {
+  const canSend = connected && !paused;
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -26,7 +32,7 @@ export function Composer({ onSend, connected, deliveredClientIds }: ComposerProp
   }
 
   async function submit() {
-    if (sending || !connected) return;
+    if (sending || !canSend) return;
     const parsed = messageBodySchema.safeParse(text);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Invalid message.');
@@ -81,7 +87,7 @@ export function Composer({ onSend, connected, deliveredClientIds }: ComposerProp
         />
         <button
           type="submit"
-          disabled={!connected || sending}
+          disabled={!canSend || sending}
           className="self-end rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
         >
           {sending ? 'Sending…' : 'Send'}
@@ -90,11 +96,15 @@ export function Composer({ onSend, connected, deliveredClientIds }: ComposerProp
       <p id="composer-help" className="text-sm text-gray-500">
         Enter to send, Shift+Enter for a new line.
       </p>
-      {!connected && (
+      {!connected ? (
         <p role="status" className="text-sm text-amber-700">
           Reconnecting… You can keep typing; sending is paused.
         </p>
-      )}
+      ) : paused ? (
+        <p role="status" className="text-sm text-amber-700">
+          Sending is paused until you rejoin the chat. You can keep typing.
+        </p>
+      ) : null}
       {error && (
         <p id="composer-error" role="alert" className="text-sm text-red-600">
           {error}

@@ -39,20 +39,25 @@ Suggested commit: `Keep the room on screen while rejoining after a reconnect`
 
 Suggested commit: `Load older messages and catch up after reconnects`
 
-- [ ] 3.1 Extend `src/client/hooks/useMessages.ts` with `hasOlder`, `loadingOlder` and `loadOlder()`
+- [x] 3.1 Extend `src/client/hooks/useMessages.ts` with `hasOlder`, `loadingOlder` and `loadOlder()`
       (one request in flight, none when `hasOlder` is false), and catch-up on `joinCount` changes
       after the first: `after` the 20th-newest loaded id, merge, or reset to the newest page when
       `hasNewer` (design decision 4); verify with `npm run typecheck`
-- [ ] 3.2 Add the Load older messages button, "Loading…" and "Start of the conversation" above the
+- [x] 3.2 Add the Load older messages button, "Loading…" and "Start of the conversation" above the
       oldest message in `MessageList`; verify `npm run build` succeeds
-- [ ] 3.3 Add client tests (fake socket): `loadOlder` prepends a page and sends nothing when
+- [x] 3.3 Add client tests (fake socket): `loadOlder` prepends a page and sends nothing when
       `hasOlder` is false or a request is in flight; catch-up requests `after` the 20th-newest id,
       merges a message whose id is lower than one already received without duplicating, and resets
       to the newest page on `hasNewer` while keeping newer live messages; `MessageList` shows the
       button, then the start marker; verify `npm test`, `npm run lint` and `npm run typecheck` pass
-- [ ] 3.4 Update `README.md`: history paging and catch-up (including why catch-up overlaps) under
+- [x] 3.4 Update `README.md`: history paging and catch-up (including why catch-up overlaps) under
       Architecture, silent rejoin under Client session, and the overlap heuristic under Known
       limitations; verify against `design.md`
+- [x] 3.5 Pause the composer while `rejoinError` is set (the socket is connected but no longer
+      joined, so a send would fail with "Join the chat first."): `Room` passes the pause to
+      `Composer`, which disables sending, keeps the draft and says sending is paused until the chat
+      is rejoined; add a `Composer` test; verify `npm test`, `npm run lint` and `npm run typecheck`
+      pass
 
 ## 4. End-to-end check
 

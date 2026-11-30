@@ -112,8 +112,8 @@ by both the join form and the server):
 - Messages are plain text: markup such as `<b>hi</b>` is shown literally.
 - Enter sends; Shift+Enter starts a new line.
 - Only joined users see messages; the lobby shows just the user list.
-- Joining shows the 50 most recent messages. Older messages aren't reachable yet; that's the next
-  slice.
+- Joining shows the 50 most recent messages; **Load older messages** at the top loads the 50 before
+  them, as many times as needed, until "Start of the conversation".
 
 ## Architecture and design
 
@@ -138,16 +138,16 @@ selection. Each browser tab opens one Socket.IO connection as soon as the page l
 visitor joins, and that connection carries everything: the user list, joining, logging out,
 presence and messages.
 
-| Direction        | Event              | Payload                                                                |
-| ---------------- | ------------------ | ---------------------------------------------------------------------- |
-| server -> client | `users:snapshot`   | every user with an `online` flag, sent on each new connection          |
-| server -> client | `user:online`      | `{ id, name }`: a user's first connection joined                       |
-| server -> client | `user:offline`     | `{ id }`: a user's last connection left                                |
-| client -> server | `user:join`        | `{ name }`, acknowledged with the user or an error                     |
-| client -> server | `user:logout`      | acknowledged                                                           |
-| client -> server | `messages:history` | the newest 50 messages, oldest first (joined sockets only)             |
-| client -> server | `message:send`     | `{ clientId, body }`, acknowledged with the stored message or an error |
-| server -> client | `message:new`      | a stored message, sent to every joined socket                          |
+| Direction        | Event              | Payload                                                                                   |
+| ---------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+| server -> client | `users:snapshot`   | every user with an `online` flag, sent on each new connection                             |
+| server -> client | `user:online`      | `{ id, name }`: a user's first connection joined                                          |
+| server -> client | `user:offline`     | `{ id }`: a user's last connection left                                                   |
+| client -> server | `user:join`        | `{ name }`, acknowledged with the user or an error                                        |
+| client -> server | `user:logout`      | acknowledged                                                                              |
+| client -> server | `messages:history` | `{}`, `{ before }` or `{ after }`: a page of up to 50, oldest first (joined sockets only) |
+| client -> server | `message:send`     | `{ clientId, body }`, acknowledged with the stored message or an error                    |
+| server -> client | `message:new`      | a stored message, sent to every joined socket                                             |
 
 The event types live in `src/shared/events.ts` and type both ends. A fresh snapshot on every
 (re)connection means a client that missed events during a drop or a server restart resyncs on its own.
@@ -168,6 +168,12 @@ The joined name is remembered in `localStorage` (`src/client/hooks/useSession.ts
   failure during a restart doesn't log anyone out; the next reconnect tries again.
 - Other tabs follow changes to the stored name through the browser's `storage` event: removed means
   log out, a different name means join as that name.
+- **Reconnects keep the room on screen.** When the client rejoins as the user already shown, the
+  rejoin is silent: the room, its draft and its loaded messages stay, and the room then catches up on
+  missed messages. If the silent rejoin fails with a server error, the room stays with the error and a
+  **Try again** button, and sending is paused until it succeeds. "Rejoining…" only appears when there's
+  no room to keep: the first load of a remembered session, or another tab switching to a different
+  name (the room is keyed by user, so that remounts it with a fresh conversation).
 
 ### Presence: derived from live connections, never stored
 
@@ -211,8 +217,30 @@ disconnected, logged out or joined again in the meantime, and if so discards the
   duplicate: the server finds the stored message, acks it, and doesn't broadcast it again. If the
   timed-out message turns up in `message:new`, the composer recognises its `clientId` and clears.
   This is the standard idempotency-key pattern, and costs one column.
-- **History** is a keyset read on the primary key (`ORDER BY id DESC LIMIT 50`), so it costs the same
-  at 100 messages or 100,000.
+
+### History: pages and catch-up
+
+Every history read is a keyset query on the primary key that fetches one extra row to tell whether
+more exist, so each costs the same at 100 messages or 100,000:
+
+| Request      | Query                                    | Used for                         |
+| ------------ | ---------------------------------------- | -------------------------------- |
+| `{}`         | `ORDER BY id DESC LIMIT 51`              | joining (`hasOlder`)             |
+| `{ before }` | `WHERE id < X ORDER BY id DESC LIMIT 51` | Load older messages (`hasOlder`) |
+| `{ after }`  | `WHERE id > X ORDER BY id ASC LIMIT 51`  | catch-up (`hasNewer`)            |
+
+- **Load older** inserts the previous page above the current messages. The message list is a CSS
+  `column-reverse` container whose scroll offset is measured from the bottom, so the reader's place
+  doesn't move and there's no scroll code.
+- **Catch-up** runs after each silent rejoin: the client asks for everything after its 20th-newest
+  message and merges the result by id, keeping loaded history and the reader's place. If more than a
+  page comes back (`hasNewer`), it resets to the newest page instead, keeping any live messages newer
+  than it, so there's never a gap.
+- **Why catch-up re-reads 20 messages instead of starting after the newest one:** Postgres assigns
+  ids when a row is inserted, but transactions can commit in a different order. Message 100 can
+  commit after message 101, so a client that received 101 live and then disconnected would never see
+  100 if it asked for "after 101". Only sends in flight at the moment of the disconnect can be out of
+  order, so re-reading the last 20 covers them; merge-by-id drops the duplicates.
 
 ## Known limitations and tradeoffs
 
@@ -248,11 +276,12 @@ disconnected, logged out or joined again in the meantime, and if so discards the
 - **The concurrent-join test runs on PGlite,** which executes queries one at a time. It checks the
   upsert's behaviour; the guarantee for truly concurrent joins comes from Postgres's unique
   constraint on `name_key`.
-- **Only the 50 most recent messages are reachable.** Loading older messages is the next slice
-  (`add-message-history-paging`).
-- **A reconnect reloads the room.** After a network drop or server restart the room is briefly
-  replaced by "Rejoining…", the newest messages reload, and an unsent draft is lost. The next slice
-  keeps the room on screen and catches up on missed messages instead.
+- **The catch-up overlap of 20 is a heuristic.** It covers sends in flight when a client disconnects,
+  which is a handful at most at this scale. A strict guarantee needs a commit-ordered sequence (for
+  example, an outbox table) rather than identity ids.
+- **Every loaded message stays in the page.** Fine for any realistic amount of paging back;
+  virtualization is listed below.
+- **A refresh still loses an unsent draft.** Reconnects keep it, but a refresh is a new page.
 - **Scrolling is CSS only.** The message list stays at the newest message with a `column-reverse`
   container; if a reader has scrolled up, a new message can nudge their view.
 - **Message times are display-only.** Order is by message id; under simultaneous sends, `created_at`

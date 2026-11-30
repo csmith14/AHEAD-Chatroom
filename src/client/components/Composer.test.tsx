@@ -9,9 +9,9 @@ const TIMEOUT: SendAck = {
   error: { kind: 'server', message: 'Your message may not have been sent. Send it again to retry.' },
 };
 
-function setup({ connected = true, ack = { ok: true } as unknown as SendAck } = {}) {
+function setup({ connected = true, paused = false, ack = { ok: true } as unknown as SendAck } = {}) {
   const onSend = vi.fn<(payload: SendMessagePayload) => Promise<SendAck>>(async () => ack);
-  const props = { onSend, connected, deliveredClientIds: new Set<string>() };
+  const props = { onSend, connected, paused, deliveredClientIds: new Set<string>() };
   const view = render(<Composer {...props} />);
   const box = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
   const type = (text: string) => fireEvent.change(box(), { target: { value: text } });
@@ -99,6 +99,18 @@ describe('Composer', () => {
     await pressEnter();
 
     expect(screen.getByRole('status').textContent).toContain('Reconnecting');
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(box().value).toBe('hello');
+  });
+
+  test('is paused while connected but not rejoined, keeping the draft', async () => {
+    const { onSend, box, type, pressEnter } = setup({ paused: true });
+
+    type('hello');
+    await pressEnter();
+
+    expect(screen.getByRole('status').textContent).toContain('paused until you rejoin');
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
     expect(onSend).not.toHaveBeenCalled();
     expect(box().value).toBe('hello');

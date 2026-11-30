@@ -12,6 +12,8 @@ interface RoomProps {
   user: User;
   users: UserWithStatus[];
   loaded: boolean;
+  /** From `useSession`; a change means the socket rejoined, so missed messages are fetched. */
+  joinCount: number;
   /** Why rejoining after a reconnect failed; the room stays on screen with a Try again button. */
   rejoinError: string | null;
   onRetryRejoin: () => void;
@@ -22,9 +24,21 @@ interface RoomProps {
  * The single shared chat room. Stays mounted across reconnects as the same user (keyed by user id in
  * `App`), so the draft and loaded messages survive.
  */
-export function Room({ socket, user, users, loaded, rejoinError, onRetryRejoin, onLogout }: RoomProps) {
+export function Room({
+  socket,
+  user,
+  users,
+  loaded,
+  joinCount,
+  rejoinError,
+  onRetryRejoin,
+  onLogout,
+}: RoomProps) {
   const connected = useConnection(socket);
-  const { messages, loading, error, send } = useMessages(socket);
+  const { messages, loading, error, hasOlder, loadingOlder, loadOlder, send } = useMessages(
+    socket,
+    joinCount,
+  );
   const deliveredClientIds = useMemo(() => new Set(messages.map((m) => m.clientId)), [messages]);
 
   return (
@@ -49,8 +63,20 @@ export function Room({ socket, user, users, loaded, rejoinError, onRetryRejoin, 
         <h2 id="messages-heading" className="text-lg font-semibold">
           Messages
         </h2>
-        <MessageList messages={messages} loading={loading} error={error} />
-        <Composer onSend={send} connected={connected} deliveredClientIds={deliveredClientIds} />
+        <MessageList
+          messages={messages}
+          loading={loading}
+          error={error}
+          hasOlder={hasOlder}
+          loadingOlder={loadingOlder}
+          onLoadOlder={() => void loadOlder()}
+        />
+        <Composer
+          onSend={send}
+          connected={connected}
+          paused={rejoinError !== null}
+          deliveredClientIds={deliveredClientIds}
+        />
       </section>
       <section aria-labelledby="users-heading" className="space-y-2">
         <h2 id="users-heading" className="text-lg font-semibold">

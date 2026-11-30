@@ -30,6 +30,7 @@ export function App({ socket }: { socket: ChatClientSocket }) {
           user={session.user}
           users={users}
           loaded={loaded}
+          joinCount={session.joinCount}
           rejoinError={session.rejoinError}
           onRetryRejoin={session.retryRejoin}
           onLogout={session.logout}
