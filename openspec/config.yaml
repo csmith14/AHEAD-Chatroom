@@ -32,8 +32,22 @@ context: |
   Reviewers care about separation of concerns (UI / application logic / data access),
   reusable UI components, how events fan out to clients, and edge-case handling.
 
+  Change scope: every change is a vertical slice that delivers one working, user-visible feature end
+  to end. It includes whatever the feature needs in each layer: DB (Drizzle schema + migration),
+  shared (Zod schemas, event names/types), BE (services, Socket.IO handlers, HTTP routes) and
+  FE (components, hooks). Do not split a feature into layer-only changes (e.g. "add all tables",
+  "build all components"). Shared plumbing (DB connection, Socket.IO server setup) is added by the
+  first slice that needs it.
+
 rules:
   proposal:
+    - >-
+      Propose a vertical slice: one user-visible feature, working end to end once the change is
+      applied. In the Impact section, list the changes in each layer (DB, shared, BE, FE), or state
+      that a layer is not affected.
+    - >-
+      If a feature is too big for one change, split it into smaller end-to-end features, not into
+      layers.
     - State what is explicitly out of scope for the change.
     - Keep proposals short; link to instructions.md rather than restating it.
   design:
@@ -50,6 +64,9 @@ rules:
       message.
     - End every task group with a task to add or update tests (Vitest) for what that group adds.
     - Each group must leave typecheck, lint and tests passing.
+    - >-
+      The final task group must leave the feature working end to end in the running app (DB through
+      UI), with a task to check that manually with `npm run dev`.
 
 operations:
   apply:
