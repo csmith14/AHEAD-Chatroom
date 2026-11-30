@@ -6,8 +6,15 @@ context: |
   Take-home exercise: a real-time chat app with a single shared room. The brief is in instructions.md.
   Target roughly 2-3 hours of core work; prefer a clear, honest, partly unfinished solution over polish.
 
-  Stack: Node.js server (Express + ws), React client bundled by esbuild, Tailwind v4, TypeScript.
-  Real-time: raw WebSockets via the `ws` library. Do not use managed real-time backends
+  Engineering direction: the goal is to show how the project is structured, not how much code was
+  written. Deliver a reliable, industry-standard application with as little custom code as necessary.
+  Prefer well-established libraries and their built-in features (e.g. Socket.IO reconnection,
+  heartbeats, rooms, acknowledgements) over hand-rolled equivalents. Only write custom infrastructure
+  when a significant, stated tradeoff requires it, and record that tradeoff in design.md.
+
+  Stack: Node.js server (Express + Socket.IO), React client (socket.io-client) bundled by esbuild,
+  Tailwind v4, TypeScript.
+  Real-time: Socket.IO. Do not use managed real-time backends
   (Firebase, Supabase Realtime, Pusher, Ably, etc.).
   Datastores: PostgreSQL on the server is the source of truth. SQLite (sqlite-wasm) in the browser
   is a local cache only, never authoritative.

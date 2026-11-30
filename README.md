@@ -9,10 +9,10 @@ See [`instructions.md`](./instructions.md) for the full brief.
 
 | Concern          | Choice                                                  |
 | ---------------- | ------------------------------------------------------- |
-| Server           | Node.js, Express (HTTP), `ws` (WebSockets)              |
+| Server           | Node.js, Express (HTTP), Socket.IO                      |
 | Client           | React 19, bundled with esbuild                          |
 | Styling          | Tailwind CSS v4 (CLI)                                   |
-| Real-time        | WebSockets, for messages and presence                   |
+| Real-time        | Socket.IO (`socket.io-client` in the browser)           |
 | Server datastore | PostgreSQL (`pg`)                                       |
 | Client datastore | SQLite in the browser (`@sqlite.org/sqlite-wasm`)       |
 | Language         | TypeScript (compiled by esbuild, type-checked by `tsc`) |
@@ -75,7 +75,15 @@ _TBD_
 
 ## Architecture and design
 
-_TBD_
+**Guiding principle:** the aim is a reliable, industry-standard application with as little custom code as
+necessary. Established libraries and their built-in features are preferred over hand-rolled equivalents;
+custom infrastructure is written only when a significant tradeoff requires it.
+
+For example, real-time transport uses Socket.IO rather than the lower-level `ws` library. Socket.IO
+provides reconnection, heartbeats, rooms, acknowledgements and a multi-server adapter out of the box, which
+would otherwise have to be written by hand.
+
+_More TBD._
 
 ## Known limitations and tradeoffs
 
