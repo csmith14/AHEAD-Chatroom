@@ -215,6 +215,24 @@ disconnected, logged out or joined again in the meantime, and if so discards the
   above.
 - **Search or pagination** for the user list once it grows beyond a few hundred users.
 - **A smaller client bundle:** Zod's `zod/mini` build would cut roughly 150 KB.
+- **A proper message scroll model.** The message list uses a CSS `column-reverse` container, which
+  opens at the newest message and keeps the reader's place when older messages load, with no
+  JavaScript. With more time I'd add:
+  - virtualization (for example `react-virtuoso`), so only nearby messages are in the DOM however far
+    back someone scrolls;
+  - infinite scroll that loads older messages when the top is reached, alongside the button;
+  - sticking to the bottom only when the reader is already there, plus a "jump to newest" control
+    with a count of new messages.
+- **An accessible message feed** following the WAI-ARIA Authoring Practices
+  [feed pattern](https://www.w3.org/WAI/ARIA/apg/patterns/feed/). Today the room uses plain semantic
+  HTML (an ordered list of messages and a labelled composer). I'd add:
+  - `role="feed"` with `<article>` messages carrying `aria-posinset` / `aria-setsize`, and
+    `aria-busy` while a page loads;
+  - keyboard navigation: Page Up / Page Down between messages (loading older ones when needed),
+    Ctrl+Home / Ctrl+End to leave the feed;
+  - a polite live region announcing new messages from others, and `role="alert"` / `role="status"`
+    for send errors and the reconnecting notice;
+  - testing with VoiceOver and NVDA, plus automated checks (axe) in the browser tests.
 
 ## AI usage
 
